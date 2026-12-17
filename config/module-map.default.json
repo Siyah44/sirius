@@ -1,0 +1,11 @@
+{
+  "_note": "Her proje bu dosyayi KENDI yapisina gore degistirir (kullanicinin kendi repo kokune config/module-map.json olarak kopyalanir). doc-mapper SADECE bu haritadaki path desenlerini kullanir -- hangi dosyanin hangi module ait oldugunu TAHMIN ETMEZ.",
+  "stateDir": "state",
+  "modules": [
+    {
+      "name": "ORNEK_MODUL",
+      "pathPrefixes": ["src/modules/ornek/", "src/core/OrnekService.*"],
+      "_comment": "pathPrefixes: bu modulun dosyalari hangi klasor/dosya desenleriyle basliyor. Birden fazla desen virgulle ayrilir."
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "_note": "Varsayilan siralama ucretsiz->ucretli; kullanici kendi tercihine gore duzenleyebilir.",
+  "providers": [
+    {
+      "id": "groq",
+      "label": "Groq",
+      "tier": "free",
+      "shape": "openai-compat",
+      "envKey": "GROQ_API_KEY",
+      "baseUrl": "https://api.groq.com/openai/v1/chat/completions",
+      "model": "llama-3.1-8b-instant",
+      "authHeader": "Authorization",
+      "authPrefix": "Bearer ",
+      "quotaSignal": { "statusCodes": [429, 402], "bodySubstrings": ["insufficient_quota", "rate_limit"] },
+      "timeoutMs": 20000
+    },
+    {
+      "id": "nvidia",
+      "label": "NVIDIA NIM",
+      "tier": "free",
+      "shape": "openai-compat",
+      "envKey": "NVIDIA_API_KEY",
+      "baseUrl": "https://integrate.api.nvidia.com/v1/chat/completions",
+      "model": "meta/llama-3.1-8b-instruct",
+      "authHeader": "Authorization",
+      "authPrefix": "Bearer ",
+      "quotaSignal": { "statusCodes": [429, 402], "bodySubstrings": ["insufficient_quota", "rate_limit"] },
+      "timeoutMs": 20000
+    },
+    {
+      "id": "deepseek",
+      "label": "DeepSeek",
+      "tier": "paid",
+      "shape": "openai-compat",
+      "envKey": "DEEPSEEK_API_KEY",
+      "baseUrl": "https://api.deepseek.com/chat/completions",
+      "model": "deepseek-chat",
+      "authHeader": "Authorization",
+      "authPrefix": "Bearer ",
+      "quotaSignal": { "statusCodes": [429, 402], "bodySubstrings": ["insufficient_quota", "rate_limit"] },
+      "timeoutMs": 20000
+    },
+    {
+      "id": "openai",
+      "label": "OpenAI",
+      "tier": "paid",
+      "shape": "openai-compat",
+      "envKey": "OPENAI_API_KEY",
+      "baseUrl": "https://api.openai.com/v1/chat/completions",
+      "model": "gpt-4o-mini",
+      "authHeader": "Authorization",
+      "authPrefix": "Bearer ",
+      "quotaSignal": { "statusCodes": [429, 402], "bodySubstrings": ["insufficient_quota", "rate_limit"] },
+      "timeoutMs": 20000
+    },
+    {
+      "id": "anthropic",
+      "label": "Claude API",
+      "tier": "paid",
+      "shape": "anthropic",
+      "envKey": "ANTHROPIC_API_KEY",
+      "baseUrl": "https://api.anthropic.com/v1/messages",
+      "model": "claude-sonnet-5",
+      "maxTokens": 1024,
+      "anthropicVersion": "2026-10-21",
+      "quotaSignal": { "statusCodes": [429, 402], "bodySubstrings": ["rate_limit_error", "insufficient_quota"] },
+      "timeoutMs": 20000
+    }
+  ]
+}

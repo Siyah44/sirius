@@ -1,0 +1,14 @@
+{
+  "name": "sirius-marketplace",
+  "description": "DuruNexERP Sirius eklentisi icin yerel/yayin marketplace tanimi.",
+  "owner": {
+    "name": "DuruNexERP"
+  },
+  "plugins": [
+    {
+      "name": "sirius",
+      "source": "./",
+      "description": "Cok saglayicili AI yonlendirme, otomatik arac kurulumu ve gate'li gelistirme orkestrasyonu."
+    }
+  ]
+}

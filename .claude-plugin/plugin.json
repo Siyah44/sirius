@@ -1,0 +1,71 @@
+{
+  "name": "sirius",
+  "displayName": "Sirius",
+  "version": "0.4.0",
+  "description": "Multi-provider LLM router (free-first cost cascade), gated plan-review-implement-test AI workflow, dependency drift detection, and safe auto-generated project docs for Claude Code.",
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "claude-code-plugin",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agent-orchestration",
+    "multi-agent",
+    "llm-router",
+    "llm-fallback",
+    "cost-optimization",
+    "ai-code-review",
+    "developer-tools",
+    "documentation-generator"
+  ],
+  "author": {
+    "name": "DuruNexERP (Turgay Torun)",
+    "url": "https://durunex.com"
+  },
+  "homepage": "https://durunex.com",
+  "mcpServers": {
+    "sirius-router": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/router-server.js"],
+      "env": {
+        "GROQ_API_KEY": "${user_config.groq_api_key}",
+        "NVIDIA_API_KEY": "${user_config.nvidia_api_key}",
+        "DEEPSEEK_API_KEY": "${user_config.deepseek_api_key}",
+        "OPENAI_API_KEY": "${user_config.openai_api_key}",
+        "ANTHROPIC_API_KEY": "${user_config.anthropic_api_key}"
+      }
+    }
+  },
+  "userConfig": {
+    "groq_api_key": {
+      "type": "string",
+      "title": "Groq API Key",
+      "description": "Ucretsiz katmani olan hizli saglayici (opsiyonel, bos birakilabilir)",
+      "sensitive": true
+    },
+    "nvidia_api_key": {
+      "type": "string",
+      "title": "NVIDIA NIM API Key",
+      "description": "build.nvidia.com ucretsiz kredi (opsiyonel, bos birakilabilir)",
+      "sensitive": true
+    },
+    "deepseek_api_key": {
+      "type": "string",
+      "title": "DeepSeek API Key",
+      "description": "Dusuk maliyetli ucretli saglayici (opsiyonel, bos birakilabilir)",
+      "sensitive": true
+    },
+    "openai_api_key": {
+      "type": "string",
+      "title": "OpenAI API Key",
+      "description": "Ucretli saglayici (opsiyonel, bos birakilabilir)",
+      "sensitive": true
+    },
+    "anthropic_api_key": {
+      "type": "string",
+      "title": "Anthropic Claude API Key",
+      "description": "Ucretli saglayici (opsiyonel, bos birakilabilir)",
+      "sensitive": true
+    }
+  }
+}

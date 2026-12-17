@@ -1,0 +1,34 @@
+# Sirius
+
+> A Claude Code plugin for multi-provider LLM routing, gated AI-driven
+> development workflows, dependency version-drift detection, and safe
+> auto-generated project documentation.
+
+Sirius is a Claude Code plugin (Model Context Protocol server + Claude
+Code skills/agents/hooks) built by DuruNexERP (durunex.com, durubot.com —
+real, live production sites). It routes AI requests
+across 5 providers (Groq, NVIDIA NIM, DeepSeek, OpenAI, Anthropic Claude
+API) on a free-tier-first cost cascade with HTTP-status-based quota
+detection; enforces an 11-stage gated plan-review-implement-test workflow
+with programmatic CRITICAL/HIGH-finding rejection rules; scans for missing
+or version-mismatched Claude Code plugins/CLI tools without ever running
+an installation itself; and generates/updates per-module `STATE_*.md`
+documentation files using a marker-block mechanism that never overwrites
+hand-written content.
+
+Every claim in the README is backed by a real test run or a real API
+call — including a real bug found and fixed by the test suite during
+development. See the "Honest limitations" section for what is not yet
+proven.
+
+## Docs
+
+- [README.md](./README.md): full feature list, proof of each claim, installation.
+- [SIRIUS_STATE.md](./SIRIUS_STATE.md): phase-by-phase build history and verification notes.
+- [CHANGELOG.md](./CHANGELOG.md): version history.
+
+## Topics
+
+claude-code-plugin, mcp-server, model-context-protocol, ai-agent-orchestration,
+multi-agent, llm-router, llm-fallback, cost-optimization, ai-code-review,
+developer-tools, documentation-generator

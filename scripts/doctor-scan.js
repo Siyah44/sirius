@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+// Kurulu plugin/CLI'lari config/tool-versions.lock.json ile karsilastirir.
+// Varsayilan cikti OZET -- detay tools/doctor-log.json'a yazilir (token verimliligi).
+// Hicbir kurulum burada OTOMATIK CALISTIRILMAZ -- sadece komut/liste gosterilir.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const LOCK_PATH = join(__dirname, '..', 'config', 'tool-versions.lock.json');
+const LOG_PATH = join(__dirname, '..', 'tools', 'doctor-log.json');
+
+function getInstalledPlugins() {
+    try {
+        // Windows'ta 'claude' bir .cmd sarmalayicisi oldugu icin shell:true gerekiyor
+        // (dogrulandi: shell:true olmadan ENOENT/EINVAL). Args SABIT dizidir, disaridan
+        // girdi/interpolasyon YOK -- Node'un genel "args kacislanmiyor" uyarisi burada
+        // gecerli bir risk degil.
+        const out = execFileSync('claude', ['plugin', 'list', '--json'], { encoding: 'utf8', shell: true });
+        return JSON.parse(out);
+    } catch {
+        return null; // claude CLI yok veya --json henuz desteklenmiyor olabilir.
+    }
+}
+
+function main() {
+    const lock = JSON.parse(readFileSync(LOCK_PATH, 'utf8'));
+    const installed = getInstalledPlugins();
+    const findings = [];
+
+    for (const entry of lock.claudeCodePlugins) {
+        const expectedId = `${entry.name}@${entry.marketplace}`;
+        const found = installed?.find?.((p) => p.id === expectedId);
+        if (!found) {
+            findings.push({ type: 'eksik', name: entry.name, target: entry.pinnedVersion, action: `claude plugin install ${expectedId}` });
+        } else if (entry.pinnedVersion !== 'unknown' && found.version && found.version !== entry.pinnedVersion) {
+            findings.push({ type: 'surum_farkli', name: entry.name, installed: found.version, target: entry.pinnedVersion, action: `claude plugin install ${expectedId}` });
+        }
+    }
+
+    for (const entry of lock.externalCliTools) {
+        findings.push({ type: 'manuel_dogrulanmali', name: entry.name, target: entry.pinnedVersion, action: entry.installCommand, autoRun: entry.autoRun });
+    }
+
+    writeFileSync(LOG_PATH, JSON.stringify({ scannedAt: new Date().toISOString(), findings }, null, 2));
+
+    console.log(`=== Sirius Doctor Ozeti ===`);
+    console.log(`Claude Code plugin kontrolu: ${installed ? 'yapildi' : 'claude CLI bulunamadi, atlandi'}`);
+    console.log(`Toplam bulgu: ${findings.length}`);
+    for (const f of findings) {
+        console.log(`  [${f.type}] ${f.name} -> ${f.action}`);
+    }
+    console.log(`Detay: tools/doctor-log.json`);
+    console.log(`NOT: hicbir kurulum otomatik calistirilmadi, yukaridaki komutlari onayladiktan sonra sen calistir.`);
+}
+
+main();

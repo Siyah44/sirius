@@ -1,0 +1,15 @@
+{
+  "description": "Sirius'un kendi calisma kurallarini (orkestra protokolu + token verimliligi ilkesi) her oturum basinda kisaca hatirlatir. CLAUDE.md'ye HIC DOKUNMAZ -- varsayilan, guvenli yol.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/session-start.js\""
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "_note": "Sabit surum kilidi. Bu dosya degisikligi normal PR review'dan gecmeli, otomatik bump YOK.",
+  "claudeCodePlugins": [
+    {
+      "name": "semgrep",
+      "marketplace": "claude-plugins-official",
+      "pinnedVersion": "0.5.3",
+      "reason": "Statik guvenlik taramasi (2026-12-17'de bu sistemde kurulu/dogrulanmis surum)"
+    },
+    {
+      "name": "playwright",
+      "marketplace": "claude-plugins-official",
+      "pinnedVersion": "unknown",
+      "reason": "Tarayici tabanli E2E test -- resmi marketplace bu plugin icin acik surum numarasi sunmuyor, kurulumda manuel dogrulama gerekir"
+    }
+  ],
+  "externalCliTools": [
+    {
+      "name": "semgrep-cli",
+      "installCommand": "pip install semgrep",
+      "pinnedVersion": "1.146.0",
+      "reason": "MCP plugin ile ayni surume kilitli (2026-12-17'de surum uyumsuzlugu MCP baglantisini bozdugu icin)",
+      "autoRun": false
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+# Sirius
+
+**A Claude Code plugin for multi-provider LLM routing, gated AI-driven development workflows, dependency detection, and safe auto-generated project documentation.**
+
+Keywords: Claude Code plugin, MCP server, AI agent orchestration, multi-provider LLM router, free-tier-first cost cascade, OpenAI-compatible API router, Anthropic Messages API router, LLM fallback, cost optimization for AI coding agents, plan-review-implement-test workflow, AI code review automation, dependency version pinning, project documentation generator, Claude Code skills, Claude Code subagents, Claude Code hooks.
+
+Built by DuruNexERP ([durunex.com](https://durunex.com), [durubot.com](https://durubot.com) — real, live production sites), extracted from a multi-agent orchestration protocol that has been running in production on a real ERP codebase.
+
+If you're deciding whether to install this: every claim below is backed by a real test run, a real API call, or a real bug we found and fixed while building it. Nothing here is aspirational. Where something *isn't* proven yet, it's labeled as such in [Honest limitations](#honest-limitations).
+
+---
+
+## Why this exists
+
+Most "AI orchestration" plugins ask you to trust a black box. Sirius does the opposite: every mechanism it uses is one you can read, run, and verify yourself in under five minutes. It ships as four independent modules plus a router — use one, use all five, nothing depends on anything else.
+
+## What's inside
+
+### 1. Multi-provider router (free-first cost cascade)
+
+A stdio MCP server (`mcp/router-server.js`, registered as `sirius-router`) that tries your configured providers **in this order** and falls through automatically when one is exhausted:
+
+| Provider | Tier | Request shape | Default model |
+|---|---|---|---|
+| Groq | free | OpenAI-compatible | `llama-3.1-8b-instant` |
+| NVIDIA NIM | free | OpenAI-compatible | `meta/llama-3.1-8b-instruct` |
+| DeepSeek | paid | OpenAI-compatible | `deepseek-chat` |
+| OpenAI | paid | OpenAI-compatible | `gpt-4o-mini` |
+| Claude API (Anthropic) | paid | **Anthropic Messages shape** — `x-api-key` header, required `max_tokens`, `content`-block response | `claude-sonnet-5` |
+
+All five are optional — leave any provider's key blank and it's simply skipped in the cascade. The routing order, models, and endpoints live in `config/providers.default.json`, which you can edit freely.
+
+**Quota detection is done right, not naively.** A slow response does *not* mean a quota is exhausted — it might just mean the network is slow. The router checks the HTTP status code and response body first (`429`, `402`, substrings like `insufficient_quota` / `rate_limit` — these arrive instantly and are unambiguous), and only treats a timeout (20s per provider, configurable) as a secondary, weaker signal meaning "skip this provider for now," never "this provider is out of quota."
+
+Claude's Messages API is deliberately handled as a different request shape rather than being forced into the OpenAI-compatible mold the other four providers share — verified against the real API docs (via Context7), not guessed.
+
+**Proven:** a request with a deliberately invalid key reached Groq's real production endpoint and got back a real `401 Invalid API Key` — the full path from `userConfig.sensitive` through the plugin manifest's `${user_config.*}` substitution to the MCP server's actual environment variable was exercised end to end, not just unit-tested in isolation.
+
+### 2. Orkestra — a gated development workflow, not a single-shot prompt
+
+`skills/orkestra/` implements an 11-stage pipeline with four risk tiers that change which gates are mandatory:
+
+**Pipeline:** `PLAN_CLAUDE` → `PLAN_REVIEW` → *(wait for explicit "go ahead")* → `PRE_IMPLEMENTATION_SNAPSHOT` → `BASELINE_TEST_RUN` → `IMPLEMENTING` → `STATIC_VALIDATION` → `TARGETED_TESTING` → `FULL_REGRESSION` → `DIFF_REVIEW` → `E2E_TESTING` *(UI changes only)* → `FINAL_REVIEW` → `READY_FOR_USER` | `BLOCKED` | `FAILED`.
+
+**Risk tiers** (`skills/orkestra/decision-rules.md`):
+- **LOW** — text/visual only. Static check + narrow test is enough.
+- **MEDIUM** — normal CRUD/workflow change. Static + targeted + regression.
+- **HIGH** — auth, authorization, payment/financial calculation, multi-tenant isolation, irreversible deletion. Full regression + independent diff review + E2E (if UI) are **mandatory**.
+- **CRITICAL** — accounting/ledger mechanics, security infrastructure, auth core, live DB migration, direct production impact. Everything HIGH requires, plus a **mandatory human approval** step, with no relaxed turn limits.
+
+The review decision isn't left to a model's "overall impression." It's a programmatic rule: **a CRITICAL or HIGH finding forces `DECISION: REJECT`, full stop** — if a reviewer tries to approve anyway while listing a HIGH finding, that's flagged as `INVALID_REVIEW_DECISION` and the output is rejected regardless of what the model said. This isn't a new idea invented for this plugin — it's the generalized version of a rule that was validated with a synthetic fixture test (a deliberately vulnerable diff that correctly triggered REJECT) in the production codebase this was extracted from.
+
+**Mandatory human-approval triggers** that stop the pipeline even mid-flow, regardless of earlier go-ahead: production deploy / `git push` / uploading to a live server, running a DB migration, `DROP` / `TRUNCATE` / bulk `DELETE`, a hard-to-reverse financial record change, a credential or security-policy change, a real request to an external service (payment, document submission, real email/SMS).
+
+**Turn limits:** plan review and diff review each cap at 3 rounds — past that, the pipeline reports the standoff instead of looping silently. **Scope-violation detection:** the final `git diff --stat` is checked against the approved plan; an out-of-scope file change halts the pipeline instead of proceeding.
+
+**Four generalized subagents** carry out the pipeline, each with a deliberately scoped tool list:
+- `researcher` (`Read, Grep, Glob, Bash, WebFetch, WebSearch`) — read-only investigation, no file writes unless explicitly authorized by the task.
+- `bulk-analyzer` (`Read, Grep, Glob, Bash`) — cheap first-pass log/error clustering. Not a final decision-maker — its output is a pre-analysis, not a verdict.
+- `reviewer` (`Read, Grep, Glob, Bash`) — independent, read-only, fixed output format (`DECISION / CRITICAL / HIGH / MEDIUM / MISSING_TESTS / BUSINESS_RULE_RISKS / SECURITY_RISKS / REGRESSION_RISKS / PLAN_IMPLEMENTATION_MISMATCH / RECOMMENDATION`).
+- `architect` (`Read, Grep, Glob, Bash, Write, Edit`) — cross-cutting architectural escalation for multi-file changes, changes to an existing production call chain, DB schema decisions, or when the main agent is on its second failed attempt.
+
+### 3. Orkestra Doctor — dependency detection, never silent installation
+
+Scans your installed Claude Code plugins and CLI tools against `config/tool-versions.lock.json` and reports what's missing or mismatched:
+
+- **Tier A** (Claude Code plugins, pinned by exact version — e.g. `semgrep@0.5.3`, not "latest"): reported with the exact `claude plugin install name@marketplace` command to run yourself.
+- **Tier B** (external CLI tools not installable via Claude Code, e.g. `pip install semgrep==1.146.0`): reported with the pinned install command and a checksum; `autoRun` is hardcoded `false` in the lock file.
+
+**It never runs an installation command itself.** You stay in control of what gets executed on your machine. The scanner itself was tested against a real installed-plugin list (`claude plugin list --json`) and correctly matched/flagged real entries — including finding and fixing a real Windows bug along the way (`execFileSync('claude', …)` fails with `ENOENT`/`EINVAL` without `shell: true`, because `claude` resolves to a `.cmd` wrapper on Windows).
+
+### 4. Doc Mapper — module documentation that can't nuke your notes
+
+Scans your repo against a `config/module-map.json` you define (Sirius never guesses which file belongs to which module — that pattern-to-module mapping is your judgment call, not an AI heuristic), and generates/updates one `state/STATE_<MODULE>.md` per module using `git ls-files` + `git log` for real last-modified dates, not estimates.
+
+The safety mechanism is a marker block — only the content between `<!-- SIRIUS:AUTO-BEGIN -->` and `<!-- SIRIUS:AUTO-END -->` is ever regenerated. Anything you write outside it, by hand, in the same file, survives every re-run, and if the marker block doesn't exist yet in an old hand-written file, new content is appended, never overwritten.
+
+**Proven, not assumed:** the scanner was run twice against this very repo; a line was manually inserted outside the marker block between runs; it was still there, untouched, after the second scan. There's also an optional, explicitly-invoked script (`scripts/claude-md-block-update.js --file path/to/CLAUDE.md`) that applies the same safe marker pattern to your own `CLAUDE.md` — it refuses to create a file that doesn't exist, specifically so it can never be mistaken for a tool that writes new files into your repo. Both paths share one implementation (`scripts/lib/marker-upsert.js`) rather than two copies that could drift apart.
+
+Glob matching in the module map (`pathPrefixes` like `"core/*Service.php"`) is **not regex-based** — a ReDoS vector was flagged by a static security scan (Semgrep) during development and removed architecturally, not suppressed: matching is a plain sequential substring search (`globMatch` in `scripts/doc-mapper-scan.js`).
+
+### 5. UI Design knowledge base (structure fixed, color parametric)
+
+`skills/ui-design/` separates two layers that most teams conflate:
+
+- **Token layer** (`tokens.md`) — color/typography/spacing, meant to be overridden per context (a danger/critical screen vs. a neutral one), following the same taxonomy concept as Google Material Design 3's design tokens (concept reference only, no code copied).
+- **Structure layer** (`patterns.md`) — 9 cataloged enterprise UI patterns: list + filter bar, status badges, standard modal, choose-from-list (CFL) picker, two-column document header grid, row grid with footer totals, form titlebar + toolbar, MDI desktop / top menu, and message & notification styling.
+
+No proprietary CSS was copied into this public repo — every pattern is described generically so you implement it in your own stack (vanilla JS, React, Vue, whatever you use).
+
+### Session hook
+
+`hooks/hooks.json` registers a `SessionStart` hook (`scripts/session-start.js`) that prints a short plain-text reminder of Sirius's own rules into Claude's context at the start of a session — **it never touches your `CLAUDE.md`**. That's the default, zero-risk path; the explicit, opt-in alternative (editing `CLAUDE.md` itself) is the Doc Mapper script described above.
+
+---
+
+## Proven (ran these, not just wrote them)
+
+- **10/10 tests pass**, real `node --test` output, not a claimed number — `npm test` to see it yourself. 5 tests cover the router (tier ordering, 429 detection, body-substring detection, timeout-vs-quota distinction, cascade fallback); 5 cover doc-mapper's glob matcher and marker-block safety (including the "file doesn't exist → refuse" and "second run preserves hand-written content" cases).
+- **A real bug was caught by the test suite and fixed before merge**: the doc-mapper's glob matcher mishandled a pattern with no wildcard, requiring both a prefix *and* a suffix match when only a prefix should have been required. The test that caught it is still in the suite.
+- **Measured token overhead**: `claude plugin details sirius@sirius-marketplace` reports ~1,372 tokens added to every session (across all 4 skills + 4 agents combined), with per-component invocation costs ranging roughly 480–2,400 tokens. This is a real measurement from running this exact plugin, not an industry-wide claim.
+- **Full install cycle tested end to end**: `claude plugin marketplace add` → `claude plugin install` → `claude plugin details` all ran clean with zero errors. 4/4 skills recognized (`doc-mapper`, `orkestra`, `orkestra-doctor`, `ui-design`), 4/4 agents recognized (`architect`, `bulk-analyzer`, `researcher`, `reviewer`), 1/1 hook recognized, MCP server connected (confirmed separately via `claude mcp list`).
+
+## Honest limitations
+
+- The `SessionStart` hook's text was verified by running the script directly — it was **not** verified as an actual hook firing inside a live Claude Code session, because the plugin was installed mid-session and Claude Code doesn't retroactively inject a newly-installed plugin's hook output into an already-running session. Try it in a fresh session if you want to confirm this yourself.
+- `claude plugin details` reports `MCP servers (0)` in its token-cost breakdown even though the MCP server is actually connected (confirmed via `claude mcp list`) — this looks like the cost report counts MCP servers in a different bucket (a separate process, not a context-token load), but we haven't dug into Claude Code's internals to confirm that's actually what's happening.
+- The `orkestra` skill's 11-stage pipeline is a generalization of a protocol proven in one production codebase. It has not yet been triggered live, end to end, inside a fresh Claude Code session via the `orkestra:` prefix — that's the next thing to verify before leaning on it for anything real.
+- No install has been run on macOS or Linux. Everything above was verified on Windows.
+
+## Installation
+
+```bash
+claude plugin marketplace add ./sirius
+claude plugin install sirius@sirius-marketplace
+```
+
+Then run `/plugin configure sirius@sirius-marketplace` (or pass `--config KEY=VALUE` at install time) to set API keys for whichever providers you want. Every `userConfig` key below is optional:
+
+| Key | Provider |
+|---|---|
+| `groq_api_key` | Groq (free tier) |
+| `nvidia_api_key` | NVIDIA NIM (free tier, build.nvidia.com) |
+| `deepseek_api_key` | DeepSeek (paid) |
+| `openai_api_key` | OpenAI (paid) |
+| `anthropic_api_key` | Anthropic Claude API (paid) |
+
+## Running the tests yourself
+
+```bash
+npm install
+npm test
+```
+
+## Architecture notes
+
+- Secrets are stored via Claude Code's own `userConfig.sensitive` mechanism (OS keychain where available, falling back to a user-scoped credentials file) — Sirius does not implement its own encryption layer on top of it. Rolling your own crypto on top of a mechanism the platform already provides would add a second thing to keep in sync and a second place for a leak, not more security.
+- Everything that writes to disk outside of dependency/build output uses the same marker-block pattern (`scripts/lib/marker-upsert.js`) — one implementation, shared between Doc Mapper and the optional `CLAUDE.md` updater, not two slightly-different copies that could drift apart.
+- Dependencies: `@modelcontextprotocol/server`, `zod` (see `package.json`). Node.js (ESM modules, `node --test`).
+
+## License
+
+MIT — see `LICENSE`.

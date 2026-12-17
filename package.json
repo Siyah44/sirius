@@ -1,0 +1,35 @@
+{
+  "name": "sirius",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Multi-provider LLM router (free-first cost cascade), gated AI development workflow, dependency drift detection, and safe auto-generated project docs for Claude Code.",
+  "keywords": [
+    "claude-code",
+    "claude-code-plugin",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agent-orchestration",
+    "multi-agent",
+    "llm-router",
+    "llm-fallback",
+    "cost-optimization",
+    "ai-code-review",
+    "developer-tools",
+    "documentation-generator"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "DuruNexERP (Turgay Torun)",
+    "url": "https://durunex.com"
+  },
+  "homepage": "https://durunex.com",
+  "type": "module",
+  "main": "mcp/router-server.js",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.0.0",
+    "zod": "^4.0.0"
+  }
+}
