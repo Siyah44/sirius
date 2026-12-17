@@ -8,8 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+// LOCK_PATH Sirius'un KENDI config'i (plugin dizini altinda, sabit). LOG_PATH
+// ise kullanicinin PROJESINE yazilir (process.cwd(), doc-mapper-scan.js ile
+// ayni konvansiyon) -- __dirname kullanilsaydi log, eklentinin kurulu oldugu
+// dizine (kullanicinin projesi degil, bazen salt-okunur bir konum) yazilirdi.
 const LOCK_PATH = join(__dirname, '..', 'config', 'tool-versions.lock.json');
-const LOG_PATH = join(__dirname, '..', 'tools', 'doctor-log.json');
+const LOG_PATH = join(process.cwd(), 'tools', 'doctor-log.json');
 
 function getInstalledPlugins() {
     try {

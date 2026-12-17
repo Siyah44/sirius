@@ -8,16 +8,22 @@
   bulunamıyordu), `doc-mapper-scan.js`'de git için gereksiz `shell: true`
   kaldırıldı (git zaten `.exe`, değişken `relPath` ile kombinasyonu gerçek
   bir risk) ve dosya başına ayrı `git log` süreci tek geçişli bir
-  `buildCommitDateMap()`'e indirgendi, `router-server.js`'in MCP server
-  sürümü `0.4.1` ile senkronize edildi + process-ömürlü kota cooldown
-  eklendi (tükenen sağlayıcı her çağrıda baştan denenmiyor), `marker-upsert.js`'de
-  `split(endMarker)[1]` yerine `indexOf` tabanlı sınır bulma (marker metni
-  dosyada yanlışlıkla tekrar geçerse veri kaybı riskini kapatır),
-  `marketplace.json`'daki "otomatik arac kurulumu" ifadesi (projenin
-  kendi ilkesiyle çelişiyordu) düzeltildi, `tool-versions.lock.json`'da
-  semgrep-cli kurulum komutu sürüme pinlendi, README'deki SessionStart hook
-  çelişkisi (limitations "doğrulanmadı" derken Installation "doğrulandı"
-  diyordu) giderildi, var olmayan bir "checksum" iddiası kaldırıldı.
+  `buildCommitDateMap()`'e indirgendi (ayrıca varsayılan 1MB `maxBuffer`
+  büyük repolarda sessizce `ENOBUFS` atıp tüm tarihleri "bilinmiyor"
+  gösteriyordu, 50MB'a çıkarıldı), `router-server.js`'in MCP server
+  sürümü plugin.json/package.json ile (0.4.2) senkronize edildi +
+  process-ömürlü kota cooldown eklendi (tükenen sağlayıcı her çağrıda
+  baştan denenmiyor), `marker-upsert.js`'de `split(endMarker)[1]` yerine
+  `indexOf` tabanlı sınır bulma (marker metni dosyada yanlışlıkla tekrar
+  geçerse veri kaybı riskini kapatır), `marketplace.json`'daki "otomatik
+  arac kurulumu" ifadesi (projenin kendi ilkesiyle çelişiyordu)
+  düzeltildi, `tool-versions.lock.json`'da semgrep-cli kurulum komutu
+  sürüme pinlendi, `doctor-scan.js`'in log dosyası yanlışlıkla eklentinin
+  kendi kurulu olduğu dizine yazıyordu — kullanıcının projesine
+  (`process.cwd()`) yazacak şekilde düzeltildi, README'deki SessionStart
+  hook çelişkisi (limitations "doğrulanmadı" derken Installation
+  "doğrulandı" diyordu) giderildi, var olmayan bir "checksum" iddiası
+  kaldırıldı, `llms.txt`'deki eski "programmatic" ifadesi güncellendi.
 - README artık İngilizce (ana, GitHub/SEO için) + Türkçe (`README.tr.md`)
   olarak iki dilli; üstte karşılıklı dil geçiş linki var.
 - Yazar bilgisine Instagram (`@turgay_torun33`) eklendi.

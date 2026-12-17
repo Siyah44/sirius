@@ -94,6 +94,12 @@ export async function callProvider(provider, prompt) {
 const QUOTA_COOLDOWN_MS = 5 * 60 * 1000;
 const quotaCooldownUntil = new Map();
 
+// Sadece testler icin -- ayni process icinde ard arda calisan testlerin
+// bir onceki testten kalan cooldown durumunu miras almamasi icin.
+export function _resetQuotaCooldowns() {
+    quotaCooldownUntil.clear();
+}
+
 export async function routeWithCascade(prompt) {
     const providers = orderByTier(loadProviders());
     const attempts = [];

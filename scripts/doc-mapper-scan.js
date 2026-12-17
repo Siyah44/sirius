@@ -29,9 +29,14 @@ function loadModuleMap() {
 // farkli -- dogrulandi: `where git` iki sonuc da .exe) -- shell:true GEREKSIZ,
 // ayrica relPath git ls-files CIKTISINDAN gelen degisken bir deger oldugu icin
 // shell:true ile birlikte gercek bir komut enjeksiyon riski olusturuyordu.
+// Varsayilan execFileSync maxBuffer 1MB -- uzun gecmisli/buyuk bir repoda
+// (orn. bir ERP projesi) bu asilip ENOBUFS firlatir, catch sessizce yutar ve
+// TUM dosyalar "bilinmiyor" gorunur. 50MB'a cikarildi.
+const GIT_MAX_BUFFER = 50 * 1024 * 1024;
+
 function listRepoFiles() {
     try {
-        const out = execFileSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8' });
+        const out = execFileSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: GIT_MAX_BUFFER });
         return out.split('\n').map((s) => s.trim()).filter(Boolean);
     } catch {
         return [];
@@ -46,7 +51,7 @@ function buildCommitDateMap() {
     const map = new Map();
     let out;
     try {
-        out = execFileSync('git', ['log', '--name-only', '--date=short', '--pretty=format:\x01%ad'], { cwd: repoRoot, encoding: 'utf8' });
+        out = execFileSync('git', ['log', '--name-only', '--date=short', '--pretty=format:\x01%ad'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: GIT_MAX_BUFFER });
     } catch {
         return map;
     }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { orderByTier, callProvider, routeWithCascade } from '../mcp/router-server.js';
+import { orderByTier, callProvider, routeWithCascade, _resetQuotaCooldowns } from '../mcp/router-server.js';
 
 test('orderByTier: ucretsiz her zaman ucretliden once gelir', () => {
     const providers = [
@@ -73,6 +73,7 @@ test('callProvider: zaman asimi quotaExhausted=false olarak isaretlenir (kota bi
 });
 
 test('routeWithCascade: ilk saglayici basarisiz olursa ikinciye gecer', async (t) => {
+    _resetQuotaCooldowns();
     process.env.GROQ_API_KEY = 'fake';
     process.env.NVIDIA_API_KEY = 'fake';
     let callCount = 0;
@@ -88,6 +89,36 @@ test('routeWithCascade: ilk saglayici basarisiz olursa ikinciye gecer', async (t
     assert.equal(result.ok, true);
     assert.equal(result.text, 'ikinci saglayicidan cevap');
     assert.equal(result.attempts.length, 2);
+    delete process.env.GROQ_API_KEY;
+    delete process.env.NVIDIA_API_KEY;
+});
+
+test('routeWithCascade: kota cooldown suresinde ayni saglayici tekrar denenmez', async (t) => {
+    _resetQuotaCooldowns();
+    process.env.GROQ_API_KEY = 'fake';
+    process.env.NVIDIA_API_KEY = 'fake';
+    let callCount = 0;
+    t.mock.method(global, 'fetch', async () => {
+        callCount += 1;
+        if (callCount === 1) {
+            return { ok: false, status: 429, text: async () => 'Too Many Requests' };
+        }
+        return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: 'ikinci saglayicidan cevap' } }] }) };
+    });
+
+    // Ilk cagri: groq 429 ile kota-tukendi isaretlenir, nvidia basarili olur.
+    const first = await routeWithCascade('merhaba');
+    assert.equal(first.ok, true);
+    assert.equal(callCount, 2);
+
+    // Ikinci cagri: groq hala cooldown'da olmali, fetch'e HIC ulasmadan atlanmali
+    // (callCount artmadan nvidia'ya tek seferde gecmeli).
+    const second = await routeWithCascade('merhaba');
+    assert.equal(second.ok, true);
+    assert.equal(callCount, 3);
+    assert.equal(second.attempts[0].id, 'groq');
+    assert.equal(second.attempts[0].skippedCooldown, true);
+
     delete process.env.GROQ_API_KEY;
     delete process.env.NVIDIA_API_KEY;
 });

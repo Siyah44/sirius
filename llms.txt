@@ -10,11 +10,12 @@ real, live production sites). It routes AI requests
 across 5 providers (Groq, NVIDIA NIM, DeepSeek, OpenAI, Anthropic Claude
 API) on a free-tier-first cost cascade with HTTP-status-based quota
 detection; enforces an 11-stage gated plan-review-implement-test workflow
-with programmatic CRITICAL/HIGH-finding rejection rules; scans for missing
-or version-mismatched Claude Code plugins/CLI tools without ever running
-an installation itself; and generates/updates per-module `STATE_*.md`
-documentation files using a marker-block mechanism that never overwrites
-hand-written content.
+with a fixed CRITICAL/HIGH-finding rejection rule the reviewer is
+instructed to follow (a model instruction, not a code-level gate); scans
+for missing or version-mismatched Claude Code plugins/CLI tools without
+ever running an installation itself; and generates/updates per-module
+`STATE_*.md` documentation files using a marker-block mechanism that never
+overwrites hand-written content.
 
 Every claim in the README is backed by a real test run or a real API
 call — including a real bug found and fixed by the test suite during
@@ -23,7 +24,8 @@ proven.
 
 ## Docs
 
-- [README.md](./README.md): full feature list, proof of each claim, installation.
+- [README.md](./README.md): full feature list, proof of each claim, installation (English).
+- [README.tr.md](./README.tr.md): same content, Turkish.
 - [SIRIUS_STATE.md](./SIRIUS_STATE.md): phase-by-phase build history and verification notes.
 - [CHANGELOG.md](./CHANGELOG.md): version history.
 
