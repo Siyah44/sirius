@@ -6,7 +6,12 @@ when_to_use: Kullanici "proje haritasini cikar", "STATE dosyalarini guncelle" de
 
 # Doc Mapper
 
-`node scripts/doc-mapper-scan.js` çalıştır. Çıktı özet olacak, detay
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/doc-mapper-scan.js"` çalıştır (Sirius'un
+kendi script'leri her zaman `${CLAUDE_PLUGIN_ROOT}` altında — çalışma dizini
+kullanıcının kendi projesidir, göreli yol `scripts/doc-mapper-scan.js` orada
+BULUNAMAZ). Komut çalışma dizinini DEĞİŞTİRMEZ — script kullanıcının
+projesini (`process.cwd()`) taramaya devam eder, sadece script dosyasının
+kendisi doğru yoldan bulunur. Çıktı özet olacak, detay
 `tools/doc-mapper-log.json`'da.
 
 ## Kurallar (değiştirilemez)
@@ -33,7 +38,7 @@ Varsayılan akış CLAUDE.md'ye HİÇ DOKUNMAZ (bkz. `hooks/hooks.json` —
 oturum başına kural hatırlatma orada yapılır). Kullanıcı açıkça isterse:
 
 ```
-node scripts/claude-md-block-update.js [--file YOL]
+node "${CLAUDE_PLUGIN_ROOT}/scripts/claude-md-block-update.js" [--file YOL]
 ```
 
 Bu da aynı işaretli-blok güvenliğini (`<!-- SIRIUS:BEGIN/END -->`) kullanır

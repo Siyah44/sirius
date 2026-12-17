@@ -1,0 +1,165 @@
+# Sirius
+
+*[Read this in English / İngilizce için tıklayın → README.md](README.md)*
+
+**Çok sağlayıcılı LLM yönlendirme, gate'li (onay kapılı) AI destekli geliştirme iş akışları, bağımlılık tespiti ve güvenli otomatik-üretilen proje dokümantasyonu sağlayan bir Claude Code eklentisi.**
+
+Anahtar kelimeler: Claude Code plugin, MCP server, AI agent orchestration, multi-provider LLM router, free-tier-first cost cascade, OpenAI-compatible API router, Anthropic Messages API router, LLM fallback, cost optimization for AI coding agents, plan-review-implement-test workflow, AI code review automation, dependency version pinning, project documentation generator, Claude Code skills, Claude Code subagents, Claude Code hooks.
+
+Turgay Torun / DuruNexERP tarafından geliştirildi ([durunex.com](https://durunex.com), [durubot.com](https://durubot.com) — gerçek, canlı production siteleri), gerçek bir ERP kod tabanında production'da çalışan çok-ajanlı bir orkestrasyon protokolünden genelleştirilerek çıkarıldı. Instagram'da takip edin: [@turgay_torun33](https://www.instagram.com/turgay_torun33).
+
+Kurup kurmayacağına karar vermeye çalışıyorsan: aşağıdaki her iddia gerçek bir test çalıştırması, gerçek bir API çağrısı veya geliştirirken bulup düzelttiğimiz gerçek bir hata ile destekleniyor. Burada hiçbir şey iddialı/temenni değil. Henüz *kanıtlanmamış* bir şey varsa, bu [Dürüst sınırlamalar](#dürüst-sınırlamalar) bölümünde açıkça etiketlendi.
+
+---
+
+## Bu neden var
+
+Çoğu "AI orkestrasyon" eklentisi senden bir kara kutuya güvenmeni ister. Sirius tam tersini yapar: kullandığı her mekanizma, beş dakikadan kısa sürede okuyup çalıştırıp kendin doğrulayabileceğin bir mekanizma. Dört bağımsız modül + bir router olarak gelir — birini kullan, beşini birden kullan, hiçbiri diğerine bağımlı değil.
+
+## İçinde ne var
+
+### 1. Çok sağlayıcılı router (ücretsiz-önce maliyet kaskadı)
+
+Yapılandırdığın sağlayıcıları **bu sırada** deneyen ve biri tükendiğinde otomatik olarak sıradakine geçen bir stdio MCP server (`mcp/router-server.js`, `sirius-router` adıyla kayıtlı):
+
+| Sağlayıcı | Katman | İstek şekli | Varsayılan model |
+|---|---|---|---|
+| Groq | ücretsiz | OpenAI-uyumlu | `llama-3.1-8b-instant` |
+| NVIDIA NIM | ücretsiz | OpenAI-uyumlu | `meta/llama-3.1-8b-instruct` |
+| DeepSeek | ücretli | OpenAI-uyumlu | `deepseek-chat` |
+| OpenAI | ücretli | OpenAI-uyumlu | `gpt-4o-mini` |
+| Claude API (Anthropic) | ücretli | **Anthropic Messages şekli** — `x-api-key` header, zorunlu `max_tokens`, `content`-block yanıt | `claude-sonnet-5` |
+
+Beşi de opsiyonel — herhangi bir sağlayıcının anahtarını boş bırak, kaskadda otomatik atlanır. Sıralama, modeller ve uç noktalar `config/providers.default.json`'da — serbestçe düzenleyebilirsin.
+
+**Kota tespiti doğru yapıldı, naif değil.** Yavaş bir yanıt kotanın tükendiği anlamına GELMEZ — sadece ağ yavaş olabilir. Router önce HTTP durum kodunu ve yanıt gövdesini kontrol eder (`429`, `402`, `insufficient_quota`/`rate_limit` gibi alt dizeler — bunlar anında gelir ve belirsizlik taşımaz), zaman aşımını (sağlayıcı başına 20sn, yapılandırılabilir) sadece ikincil, daha zayıf bir sinyal olarak ele alır — "bu sağlayıcıyı şimdilik atla" anlamına gelir, asla "bu sağlayıcının kotası bitti" anlamına gelmez.
+
+Claude'un Messages API'si, diğer dört sağlayıcının paylaştığı OpenAI-uyumlu kalıba zorla sokulmak yerine bilinçli olarak farklı bir istek şekli olarak ele alınır — gerçek API dokümantasyonuna (Context7 üzerinden) karşı doğrulandı, tahmin edilmedi.
+
+**Kanıtlandı:** kasıtlı olarak geçersiz bir anahtarla yapılan bir istek Groq'un gerçek production uç noktasına ulaştı ve gerçek bir `401 Invalid API Key` cevabı aldı — `userConfig.sensitive`'dan eklenti manifestinin `${user_config.*}` değişken yerine koymasından MCP server'ın gerçek ortam değişkenine kadar tüm yol uçtan uca işletildi, sadece izole birim testi değil.
+
+### 2. Orkestra — tek seferlik bir prompt değil, gate'li bir geliştirme iş akışı
+
+`skills/orkestra/`, hangi gate'lerin zorunlu olduğunu değiştiren dört risk katmanıyla 11 aşamalı bir pipeline uygular:
+
+**Pipeline:** `PLAN_CLAUDE` → `PLAN_REVIEW` → *(açık "devam et" onayı beklenir)* → `PRE_IMPLEMENTATION_SNAPSHOT` → `BASELINE_TEST_RUN` → `IMPLEMENTING` → `STATIC_VALIDATION` → `TARGETED_TESTING` → `FULL_REGRESSION` → `DIFF_REVIEW` → `E2E_TESTING` *(sadece UI değişikliklerinde)* → `FINAL_REVIEW` → `READY_FOR_USER` | `BLOCKED` | `FAILED`.
+
+**Risk katmanları** (`skills/orkestra/decision-rules.md`):
+- **LOW** — sadece metin/görsel. Statik kontrol + dar kapsamlı test yeterli.
+- **MEDIUM** — normal CRUD/iş akışı değişikliği. Statik + hedefli test + regresyon.
+- **HIGH** — kimlik doğrulama, yetkilendirme, ödeme/finansal hesaplama, çoklu-kiracı izolasyonu, geri alınamaz silme. Tam regresyon + bağımsız diff review + (UI varsa) E2E **zorunlu**.
+- **CRITICAL** — muhasebe/defter mekanikleri, güvenlik altyapısı, kimlik doğrulama çekirdeği, canlı DB migration'ı, doğrudan production etkisi. HIGH'ın tamamı + **zorunlu insan onayı**, tur limitleri gevşetilmez.
+
+Review kararı bir modelin "genel izlenimine" bırakılmaz — reviewer'ın uyması talimatıyla verilen sabit bir kuraldır: **CRITICAL veya HIGH bir bulgu varsa `DECISION: REJECT` zorunludur, nokta.** Bir reviewer HIGH bir bulgu listelerken yine de onaylamaya çalışırsa, bu çıktı `INVALID_REVIEW_DECISION` olarak işaretlenir ve modelin ne dediğinden bağımsız olarak reddedilmiş sayılır. Bunun ne olduğu konusunda net olmakta fayda var: bu, modelin uyması istenen bir TALİMATTIR, reviewer'ın çıktısını ayrıştırıp çalıştırmayı durduran kod seviyesinde bir kapı DEĞİLDİR — bugün bunu zorlayan bir script yok. Kuralın kendisi yeni değil — bu projenin çıkarıldığı production kod tabanında sentetik bir fixture testiyle (kasıtlı olarak güvenlik açığı içeren bir diff'in doğru şekilde REJECT tetiklemesi) doğrulanmış bir kuralın genelleştirilmiş hali.
+
+**Zorunlu insan onayı tetikleyicileri** — akış ortasında bile, önceki "devam et" onayından bağımsız olarak durdurur: production deploy / `git push` / canlı sunucuya dosya yükleme, DB migration çalıştırma, `DROP` / `TRUNCATE` / toplu `DELETE`, geri dönüşü zor bir finansal kayıt değişikliği, kimlik bilgisi veya güvenlik politikası değişikliği, harici bir servise gerçek istek (ödeme, belge gönderimi, gerçek e-posta/SMS).
+
+**Tur limitleri:** plan review ve diff review her biri en fazla 3 turla sınırlı — bunun ötesinde pipeline sessizce döngüye girmek yerine çıkmazı raporlar. **Kapsam ihlali tespiti:** son `git diff --stat`, onaylanmış planla karşılaştırılır; kapsam dışı bir dosya değişikliği pipeline'ı devam ettirmek yerine durdurur.
+
+**Pipeline'ı yürüten dört genelleştirilmiş subagent**, her biri bilinçli olarak sınırlandırılmış bir araç listesiyle:
+- `researcher` (`Read, Grep, Glob, Bash, WebFetch, WebSearch`) — salt-okuma araştırma, görev açıkça yetkilendirmedikçe dosya yazmaz.
+- `bulk-analyzer` (`Read, Grep, Glob, Bash`) — ucuz ilk-geçiş log/hata kümeleme. Nihai karar verici DEĞİLDİR — çıktısı bir ön-analizdir, hüküm değil.
+- `reviewer` (`Read, Grep, Glob, Bash`) — bağımsız, salt-okuma, sabit çıktı formatı (`DECISION / CRITICAL / HIGH / MEDIUM / MISSING_TESTS / BUSINESS_RULE_RISKS / SECURITY_RISKS / REGRESSION_RISKS / PLAN_IMPLEMENTATION_MISMATCH / RECOMMENDATION`).
+- `architect` (`Read, Grep, Glob, Bash, Write, Edit`) — çok dosyalı değişiklikler, mevcut bir production çağrı zincirindeki değişiklikler, DB şema kararları veya ana ajanın ikinci başarısız denemesinde devreye giren mimari eskalasyon.
+
+### 3. Orkestra Doctor — bağımlılık tespiti, asla sessiz kurulum değil
+
+Kurulu Claude Code eklentilerini ve CLI araçlarını `config/tool-versions.lock.json` ile karşılaştırıp neyin eksik/sürüm-farklı olduğunu raporlar:
+
+- **Tier A** (Claude Code eklentileri, tam sürümle pinlenmiş — örn. `semgrep@0.5.3`, "latest" değil): kendi çalıştıracağın tam `claude plugin install name@marketplace` komutuyla raporlanır.
+- **Tier B** (Claude Code üzerinden kurulamayan harici CLI araçları, örn. `pip install semgrep==1.146.0`): sürüm-pinlenmiş kurulum komutuyla raporlanır; `autoRun` lock dosyasında sabit olarak `false`. Checksum yok — pip, ayrı bir hashes dosyası olmadan pinleyebileceğimiz bir checksum vermiyor, bu yüzden böyle bir iddiada bulunmuyoruz.
+
+**Hiçbir zaman kendisi bir kurulum komutu çalıştırmaz.** Makinende ne çalıştırılacağının kontrolü sende kalır. Tarayıcının kendisi gerçek bir kurulu-eklenti listesine (`claude plugin list --json`) karşı test edildi ve gerçek girdileri doğru eşleştirdi/işaretledi — bu arada gerçek bir Windows hatası bulunup düzeltildi (`execFileSync('claude', …)`, `shell: true` olmadan `ENOENT`/`EINVAL` ile başarısız oluyor, çünkü `claude` Windows'ta bir `.cmd` sarmalayıcısına çözümleniyor).
+
+### 4. Doc Mapper — notlarını asla silemeyen modül dokümantasyonu
+
+Senin tanımladığın bir `config/module-map.json`'a göre reponu tarar (Sirius hangi dosyanın hangi modüle ait olduğunu ASLA tahmin etmez — bu desen-modül eşlemesi senin kararındır, bir AI sezgisi değil), ve her modül için bir `state/STATE_<MODÜL>.md` üretir/günceller — gerçek son-değişiklik tarihleri için tahmin değil, `git ls-files` + `git log` kullanır.
+
+Güvenlik mekanizması bir işaretli bloktur — sadece `<!-- SIRIUS:AUTO-BEGIN -->` ve `<!-- SIRIUS:AUTO-END -->` arasındaki içerik yeniden üretilir. Aynı dosyada elle, blok dışına yazdığın her şey her yeniden çalıştırmada hayatta kalır; eğer eski, elle yazılmış bir dosyada işaretli blok henüz yoksa, yeni içerik sona EKLENİR, asla üzerine yazılmaz.
+
+**Kanıtlanmış, varsayılmamış:** tarayıcı bu reponun kendisine karşı iki kez çalıştırıldı; iki çalıştırma arasında işaretli blok dışına elle bir satır eklendi; ikinci taramadan sonra o satır hâlâ dokunulmamış haldeydi. Ayrıca kendi `CLAUDE.md`'ne aynı güvenli işaretli-blok desenini uygulayan, açıkça çağrılması gereken opsiyonel bir script de var (`scripts/claude-md-block-update.js --file path/to/CLAUDE.md`) — var olmayan bir dosyayı oluşturmayı reddeder, özellikle reponuza yeni dosyalar yazan bir araçla karıştırılmasın diye. Her iki yol da birbirinden ayrışabilecek iki kopya yerine tek bir implementasyonu (`scripts/lib/marker-upsert.js`) paylaşır.
+
+Modül haritasındaki glob eşleştirmesi (`"core/*Service.php"` gibi `pathPrefixes`) **regex tabanlı DEĞİLDİR** — geliştirme sırasında statik bir güvenlik taraması (Semgrep) bir ReDoS vektörü işaretledi ve bu, bastırılmak yerine mimari olarak ortadan kaldırıldı: eşleştirme düz, sıralı bir alt-dize aramasıdır (`scripts/doc-mapper-scan.js` içindeki `globMatch`).
+
+### 5. UI Tasarım bilgi tabanı (yapı sabit, renk parametrik)
+
+`skills/ui-design/`, çoğu ekibin birbirine karıştırdığı iki katmanı ayırır:
+
+- **Token katmanı** (`tokens.md`) — renk/tipografi/boşluk, bağlama göre (tehlike/kritik bir ekran vs. nötr bir ekran) ezilmesi amaçlanmış — Google Material Design 3'ün tasarım token'larıyla aynı taksonomi kavramını izler (sadece kavramsal referans, hiçbir kod kopyalanmadı).
+- **Yapı katmanı** (`patterns.md`) — 9 kataloglanmış kurumsal UI deseni: liste + filtre çubuğu, durum rozetleri, standart modal, listeden-seç (CFL) seçici, iki-sütunlu belge başlığı grid'i, alt toplamlı satır grid'i, form başlık çubuğu + araç çubuğu, MDI masaüstü / üst menü, mesaj & bildirim stillendirmesi.
+
+Bu açık repoya hiçbir tescilli CSS kopyalanmadı — her desen, kendi stack'inde (vanilla JS, React, Vue, ne kullanıyorsan) uygulayabilmen için jenerik olarak tanımlandı.
+
+### Oturum hook'u
+
+`hooks/hooks.json`, oturum başında Claude'un bağlamına Sirius'un kendi kurallarının kısa, düz metin bir hatırlatmasını basan bir `SessionStart` hook'u (`scripts/session-start.js`) kaydeder — **`CLAUDE.md`'ne asla dokunmaz**. Bu varsayılan, sıfır-riskli yoldur; açık, opt-in alternatif (`CLAUDE.md`'nin kendisini düzenlemek) yukarıda anlatılan Doc Mapper script'idir.
+
+---
+
+## Kanıtlanmış (sadece yazılmadı, gerçekten çalıştırıldı)
+
+- **10/10 test geçiyor**, gerçek `node --test` çıktısı, iddia edilen bir rakam değil — kendin görmek için `npm test` çalıştır. 5 test router'ı kapsıyor (katman sıralaması, 429 tespiti, gövde-alt-dize tespiti, zaman-aşımı-vs-kota ayrımı, kaskad fallback'i); 5 tanesi doc-mapper'ın glob eşleştiricisini ve işaretli-blok güvenliğini kapsıyor (dosya yoksa reddetme ve ikinci çalıştırmanın elle yazılmış içeriği koruması durumları dahil).
+- **Gerçek bir hata test takımı tarafından yakalanıp merge'den önce düzeltildi:** doc-mapper'ın glob eşleştiricisi joker karakter içermeyen bir deseni yanlış ele alıyordu — sadece önek eşleşmesi gerekirken hem önek HEM sonek eşleşmesi istiyordu. Bu hatayı yakalayan test hâlâ takımda duruyor.
+- **Ölçülmüş token yükü:** `claude plugin details sirius@sirius-marketplace`, her oturuma (4 skill + 4 agent toplamı) ~1.372 token eklendiğini raporluyor, bileşen başına çağırma maliyetleri kabaca 480–2.400 token arasında değişiyor. Bu, endüstri geneli bir iddia değil, tam olarak bu eklentinin çalıştırılmasından gelen gerçek bir ölçüm.
+- **Uçtan uca test edilmiş tam kurulum döngüsü:** `claude plugin marketplace add` → `claude plugin install` → `claude plugin details` hepsi sıfır hatayla temiz çalıştı. 4/4 skill tanındı (`doc-mapper`, `orkestra`, `orkestra-doctor`, `ui-design`), 4/4 agent tanındı (`architect`, `bulk-analyzer`, `researcher`, `reviewer`), 1/1 hook tanındı, MCP server bağlandı (ayrıca `claude mcp list` ile doğrulandı).
+
+## Dürüst sınırlamalar
+
+- `claude plugin details`, token-maliyet dökümünde MCP server'ı gerçekten bağlı olmasına rağmen (`claude mcp list` ile doğrulandı) `MCP servers (0)` olarak raporluyor — bu, maliyet raporunun MCP server'ları farklı bir kovada (bağlam-token yükü değil, ayrı bir süreç olarak) saydığı gibi görünüyor, ama gerçekten böyle olup olmadığını teyit etmek için Claude Code'un iç yapısına inmedik.
+- `orkestra` skill'inin 11 aşamalı pipeline'ı, tek bir production kod tabanında kanıtlanmış bir protokolün genelleştirilmiş hali. `orkestra:` öneki ile taze bir Claude Code oturumunda uçtan uca henüz canlı olarak tetiklenmedi — bu, gerçek bir şey için güvenmeden önce doğrulanması gereken bir sonraki adım.
+- macOS veya Linux'ta hiç kurulum çalıştırılmadı. Yukarıdakilerin hepsi Windows'ta doğrulandı.
+
+## Kurulum — adım adım
+
+**Adım 1 — Marketplace'i ekle ve kur:**
+```bash
+claude plugin marketplace add ./sirius
+claude plugin install sirius@sirius-marketplace
+```
+
+**Adım 2 — `/clear` çalıştır (veya yeni bir Claude Code oturumu başlat). Başka bir şey yapmadan önce bunu yap.**
+Claude Code bir eklentinin `SessionStart` hook'unu SADECE oturum başında çalıştırır. Az önce çalıştırdığın kurulum *oturum ortasında* gerçekleşti — o oturumun `SessionStart` hook'u Sirius var olmadan ÖNCE zaten bir kez ateşlendi, bir sonraki `startup`, `resume` veya `clear`'a kadar tekrar ateşlenmez. Bu adımı atlarsan Sirius teknik olarak kurulu olur ama oturum hook'u — Adım 3'teki otomatik ilk-çalıştırma bağımlılık taraması dahil — hiç aktifleşmez; kurulumun bittiğini sanırsın ama bitmemiş olur. **Doğrudan doğrulandı**, varsayılmadı: oturum ortasında kurup o oturumun transcript'ini inceleyince hook'un ateşlenmediği doğrulandı; yeni bir oturum (ve ayrıca `/clear`) çalıştırınca ateşlendiği ve transcript'in hook'un tam çıktısını gösterdiği görüldü.
+
+**Adım 3 — Clear sonrası ilk mesajında, Sirius otomatik tarar ve neyin eksik olduğunu söyler.**
+Burada senden bir işlem gerekmiyor — `SessionStart` hook'u kurulumdan sonraki ilk oturumda `orkestra-doctor`'ın taramasını kendisi çalıştırır ve sonucu Claude'un bağlamına ekler. Şuna benzer bir şey göreceksin:
+```
+Sirius eklentisi aktif. [...]
+Ilk kurulum taramasi (orkestra-doctor otomatik calisti):
+  - [eksik] some-plugin -> claude plugin install some-plugin@marketplace
+  - [manuel_dogrulanmali] some-cli -> pip install some-cli==1.2.3
+Kullaniciya bu listeyi goster, hangilerini kurmak istedigini SOR -- hicbirini onaysiz kurma.
+```
+Claude sana bu listeyi gösterir ve hangilerini kurmak istediğini sorar — hiçbir şey otomatik kurulmaz, ve bu sadece bir kez çalışır (eklentinin kalıcı veri klasöründeki bir marker dosyası, her oturumda tekrarlanmasını engeller).
+
+**Adım 4 — İstediğin sağlayıcılar için API anahtarlarını ayarla (hepsi opsiyonel):**
+```bash
+/plugin configure sirius@sirius-marketplace
+```
+veya kurulum sırasında `--config KEY=VALUE` geçebilirsin. Aşağıdaki her anahtar opsiyonel — herhangi birini boş bırak, o sağlayıcı kaskadda atlanır.
+
+| Anahtar | Sağlayıcı |
+|---|---|
+| `groq_api_key` | Groq (ücretsiz katman) |
+| `nvidia_api_key` | NVIDIA NIM (ücretsiz katman, build.nvidia.com) |
+| `deepseek_api_key` | DeepSeek (ücretli) |
+| `openai_api_key` | OpenAI (ücretli) |
+| `anthropic_api_key` | Anthropic Claude API (ücretli) |
+
+Bu kadar — başka bir kurulum gerekmiyor. Bundan sonra `orkestra:` öneki gate'li iş akışını tetikler, router otomatik olarak bir sağlayıcı seçer, ve `orkestra-doctor`/`doc-mapper` ihtiyaç duyduğun her an skill olarak kullanılabilir.
+
+## Testleri kendin çalıştırmak için
+
+```bash
+npm install
+npm test
+```
+
+## Mimari notları
+
+- Sırlar, Claude Code'un kendi `userConfig.sensitive` mekanizması üzerinden saklanır (mümkünse OS keychain, yoksa kullanıcı-kapsamlı bir credentials dosyasına düşer) — Sirius bunun üzerine kendi şifreleme katmanını uygulamaz. Platformun zaten sağladığı bir mekanizmanın üzerine kendi kriptonu yazmak, senkron tutulması gereken ikinci bir şey ve sızıntı için ikinci bir yer eklemek olur, daha fazla güvenlik değil.
+- Bağımlılık/build çıktısı dışında diske yazan her şey aynı işaretli-blok desenini (`scripts/lib/marker-upsert.js`) kullanır — Doc Mapper ve opsiyonel `CLAUDE.md` güncelleyicisi arasında paylaşılan tek bir implementasyon, birbirinden ayrışabilecek iki hafif-farklı kopya değil.
+- Bağımlılıklar: `@modelcontextprotocol/server`, `zod` (bkz. `package.json`). Node.js (ESM modülleri, `node --test`).
+
+## Lisans
+
+MIT — bkz. `LICENSE`.

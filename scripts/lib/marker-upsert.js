@@ -16,9 +16,15 @@ export function upsertMarkerBlock(filePath, beginMarker, endMarker, blockBody, c
     }
 
     const existing = readFileSync(filePath, 'utf8');
-    if (existing.includes(beginMarker) && existing.includes(endMarker)) {
-        const before = existing.split(beginMarker)[0];
-        const after = existing.split(endMarker)[1] ?? '';
+    const beginIdx = existing.indexOf(beginMarker);
+    // endMarker, beginMarker'dan SONRA aranir -- blok disinda (ornegin
+    // kullanicinin elle yazdigi bir aciklama metninde) marker metni
+    // yanlislikla tekrar gecerse bile dogru blok sinirlari bulunur, split()
+    // ile ilk/ikinci esleseme karisikligi (veri kaybi riski) olusmaz.
+    const endIdx = beginIdx >= 0 ? existing.indexOf(endMarker, beginIdx + beginMarker.length) : -1;
+    if (beginIdx >= 0 && endIdx >= 0) {
+        const before = existing.slice(0, beginIdx);
+        const after = existing.slice(endIdx + endMarker.length);
         writeFileSync(filePath, before + beginMarker + '\n' + blockBody + '\n' + endMarker + after);
         return 'updated';
     }

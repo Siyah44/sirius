@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.2
+- Gemini code review bulgularının tamamı doğrulanıp gerçek olanlar düzeltildi:
+  `doctor-scan.js`'de eksik `mkdirSync` (temiz kurulumda ENOENT), skill
+  dosyalarındaki `node scripts/...` komutları `${CLAUDE_PLUGIN_ROOT}` ile
+  düzeltildi (kullanıcının kendi projesinden çalıştırılınca script
+  bulunamıyordu), `doc-mapper-scan.js`'de git için gereksiz `shell: true`
+  kaldırıldı (git zaten `.exe`, değişken `relPath` ile kombinasyonu gerçek
+  bir risk) ve dosya başına ayrı `git log` süreci tek geçişli bir
+  `buildCommitDateMap()`'e indirgendi, `router-server.js`'in MCP server
+  sürümü `0.4.1` ile senkronize edildi + process-ömürlü kota cooldown
+  eklendi (tükenen sağlayıcı her çağrıda baştan denenmiyor), `marker-upsert.js`'de
+  `split(endMarker)[1]` yerine `indexOf` tabanlı sınır bulma (marker metni
+  dosyada yanlışlıkla tekrar geçerse veri kaybı riskini kapatır),
+  `marketplace.json`'daki "otomatik arac kurulumu" ifadesi (projenin
+  kendi ilkesiyle çelişiyordu) düzeltildi, `tool-versions.lock.json`'da
+  semgrep-cli kurulum komutu sürüme pinlendi, README'deki SessionStart hook
+  çelişkisi (limitations "doğrulanmadı" derken Installation "doğrulandı"
+  diyordu) giderildi, var olmayan bir "checksum" iddiası kaldırıldı.
+- README artık İngilizce (ana, GitHub/SEO için) + Türkçe (`README.tr.md`)
+  olarak iki dilli; üstte karşılıklı dil geçiş linki var.
+- Yazar bilgisine Instagram (`@turgay_torun33`) eklendi.
+
 ## 0.4.1
 - `SessionStart` hook artık ilk oturumda (CLAUDE_PLUGIN_DATA'da marker yoksa)
   `orkestra-doctor` taramasını OTOMATİK çalıştırıp sonucu bağlama ekliyor —

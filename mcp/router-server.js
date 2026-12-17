@@ -87,15 +87,33 @@ export async function callProvider(provider, prompt) {
     }
 }
 
+// Kota tukenen bir saglayici, MCP sureci canli kaldigi surece her
+// route_call'da BASTAN denenmesin diye bellek-ici (process ömrü ile sinirli,
+// kalici DEGIL) bir cooldown haritasi -- surec yeniden baslarsa sifirlanir,
+// bu kasitli (yanlis pozitif "hala kotali" varsayimini kalici hale getirmez).
+const QUOTA_COOLDOWN_MS = 5 * 60 * 1000;
+const quotaCooldownUntil = new Map();
+
 export async function routeWithCascade(prompt) {
     const providers = orderByTier(loadProviders());
     const attempts = [];
+    const now = Date.now();
 
     for (const provider of providers) {
+        const cooldownUntil = quotaCooldownUntil.get(provider.id);
+        if (cooldownUntil && cooldownUntil > now) {
+            attempts.push({ id: provider.id, tier: provider.tier, ok: false, quotaExhausted: true, skippedCooldown: true, error: 'Kota cooldown suresinde, atlandi.' });
+            continue;
+        }
+
         const result = await callProvider(provider, prompt);
         attempts.push({ id: provider.id, tier: provider.tier, ...result });
         if (result.ok) {
+            quotaCooldownUntil.delete(provider.id);
             return { ok: true, usedProvider: provider.id, text: result.text, attempts };
+        }
+        if (result.quotaExhausted) {
+            quotaCooldownUntil.set(provider.id, now + QUOTA_COOLDOWN_MS);
         }
         // skippedNoKey veya quota/timeout fark etmeksizin siradakine gec.
     }
@@ -104,7 +122,7 @@ export async function routeWithCascade(prompt) {
 }
 
 function createServer() {
-    const server = new McpServer({ name: 'sirius-router', version: '0.2.0' });
+    const server = new McpServer({ name: 'sirius-router', version: '0.4.2' });
 
     server.registerTool(
         'route_call',

@@ -17,7 +17,7 @@
   "externalCliTools": [
     {
       "name": "semgrep-cli",
-      "installCommand": "pip install semgrep",
+      "installCommand": "pip install semgrep==1.146.0",
       "pinnedVersion": "1.146.0",
       "reason": "MCP plugin ile ayni surume kilitli (2026-12-17'de surum uyumsuzlugu MCP baglantisini bozdugu icin)",
       "autoRun": false

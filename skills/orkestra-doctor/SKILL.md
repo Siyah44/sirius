@@ -6,7 +6,10 @@ when_to_use: Kullanici "sirius hazir mi", "eksik arac var mi", "bagimliliklari k
 
 # Sirius Doctor
 
-`node scripts/doctor-scan.js` calistir. Cikti ozet olacak, detay `tools/doctor-log.json`'da.
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor-scan.js"` calistir (calisma dizini
+kullanicinin kendi projesi oldugu icin goreli yol `scripts/doctor-scan.js`
+BULUNAMAZ -- Sirius'un kendi dosyalari her zaman `${CLAUDE_PLUGIN_ROOT}`
+altindadir). Cikti ozet olacak, detay `tools/doctor-log.json`'da.
 
 ## Kurallar (degistirilemez)
 

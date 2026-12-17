@@ -2,7 +2,7 @@
 // Kurulu plugin/CLI'lari config/tool-versions.lock.json ile karsilastirir.
 // Varsayilan cikti OZET -- detay tools/doctor-log.json'a yazilir (token verimliligi).
 // Hicbir kurulum burada OTOMATIK CALISTIRILMAZ -- sadece komut/liste gosterilir.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -52,6 +52,7 @@ export function scanTools() {
 function main() {
     const { installed, findings } = scanTools();
 
+    mkdirSync(dirname(LOG_PATH), { recursive: true });
     writeFileSync(LOG_PATH, JSON.stringify({ scannedAt: new Date().toISOString(), findings }, null, 2));
 
     console.log(`=== Sirius Doctor Ozeti ===`);

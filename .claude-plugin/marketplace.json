@@ -8,7 +8,7 @@
     {
       "name": "sirius",
       "source": "./",
-      "description": "Cok saglayicili AI yonlendirme, otomatik arac kurulumu ve gate'li gelistirme orkestrasyonu."
+      "description": "Cok saglayicili AI yonlendirme, eksik arac tespiti (kurulum otomatik calistirilmaz, sadece listelenir) ve gate'li gelistirme orkestrasyonu."
     }
   ]
 }

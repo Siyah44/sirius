@@ -1,10 +1,12 @@
 # Sirius
 
+*[Türkçe için tıklayın / Read this in Turkish → README.tr.md](README.tr.md)*
+
 **A Claude Code plugin for multi-provider LLM routing, gated AI-driven development workflows, dependency detection, and safe auto-generated project documentation.**
 
 Keywords: Claude Code plugin, MCP server, AI agent orchestration, multi-provider LLM router, free-tier-first cost cascade, OpenAI-compatible API router, Anthropic Messages API router, LLM fallback, cost optimization for AI coding agents, plan-review-implement-test workflow, AI code review automation, dependency version pinning, project documentation generator, Claude Code skills, Claude Code subagents, Claude Code hooks.
 
-Built by DuruNexERP ([durunex.com](https://durunex.com), [durubot.com](https://durubot.com) — real, live production sites), extracted from a multi-agent orchestration protocol that has been running in production on a real ERP codebase.
+Built by Turgay Torun / DuruNexERP ([durunex.com](https://durunex.com), [durubot.com](https://durubot.com) — real, live production sites), extracted from a multi-agent orchestration protocol that has been running in production on a real ERP codebase. Follow [@turgay_torun33](https://www.instagram.com/turgay_torun33) on Instagram.
 
 If you're deciding whether to install this: every claim below is backed by a real test run, a real API call, or a real bug we found and fixed while building it. Nothing here is aspirational. Where something *isn't* proven yet, it's labeled as such in [Honest limitations](#honest-limitations).
 
@@ -48,7 +50,7 @@ Claude's Messages API is deliberately handled as a different request shape rathe
 - **HIGH** — auth, authorization, payment/financial calculation, multi-tenant isolation, irreversible deletion. Full regression + independent diff review + E2E (if UI) are **mandatory**.
 - **CRITICAL** — accounting/ledger mechanics, security infrastructure, auth core, live DB migration, direct production impact. Everything HIGH requires, plus a **mandatory human approval** step, with no relaxed turn limits.
 
-The review decision isn't left to a model's "overall impression." It's a programmatic rule: **a CRITICAL or HIGH finding forces `DECISION: REJECT`, full stop** — if a reviewer tries to approve anyway while listing a HIGH finding, that's flagged as `INVALID_REVIEW_DECISION` and the output is rejected regardless of what the model said. This isn't a new idea invented for this plugin — it's the generalized version of a rule that was validated with a synthetic fixture test (a deliberately vulnerable diff that correctly triggered REJECT) in the production codebase this was extracted from.
+The review decision isn't left to a model's "overall impression" — it's a fixed rule the reviewer is instructed to follow: **a CRITICAL or HIGH finding forces `DECISION: REJECT`, full stop.** If a reviewer lists a HIGH finding but tries to approve anyway, that output is flagged `INVALID_REVIEW_DECISION` and treated as a rejection regardless of what the model said. Worth being precise about what this is: it's an instruction the model follows, not a code-level gate that parses the reviewer's output and blocks execution — there's no script enforcing it today. The rule itself isn't new — it's the generalized version of one validated with a synthetic fixture test (a deliberately vulnerable diff that correctly triggered REJECT) in the production codebase this was extracted from.
 
 **Mandatory human-approval triggers** that stop the pipeline even mid-flow, regardless of earlier go-ahead: production deploy / `git push` / uploading to a live server, running a DB migration, `DROP` / `TRUNCATE` / bulk `DELETE`, a hard-to-reverse financial record change, a credential or security-policy change, a real request to an external service (payment, document submission, real email/SMS).
 
@@ -65,7 +67,7 @@ The review decision isn't left to a model's "overall impression." It's a program
 Scans your installed Claude Code plugins and CLI tools against `config/tool-versions.lock.json` and reports what's missing or mismatched:
 
 - **Tier A** (Claude Code plugins, pinned by exact version — e.g. `semgrep@0.5.3`, not "latest"): reported with the exact `claude plugin install name@marketplace` command to run yourself.
-- **Tier B** (external CLI tools not installable via Claude Code, e.g. `pip install semgrep==1.146.0`): reported with the pinned install command and a checksum; `autoRun` is hardcoded `false` in the lock file.
+- **Tier B** (external CLI tools not installable via Claude Code, e.g. `pip install semgrep==1.146.0`): reported with the version-pinned install command; `autoRun` is hardcoded `false` in the lock file. No checksum — pip doesn't give us one to pin against without a separate hashes file, so we don't claim one.
 
 **It never runs an installation command itself.** You stay in control of what gets executed on your machine. The scanner itself was tested against a real installed-plugin list (`claude plugin list --json`) and correctly matched/flagged real entries — including finding and fixing a real Windows bug along the way (`execFileSync('claude', …)` fails with `ENOENT`/`EINVAL` without `shell: true`, because `claude` resolves to a `.cmd` wrapper on Windows).
 
@@ -103,7 +105,6 @@ No proprietary CSS was copied into this public repo — every pattern is describ
 
 ## Honest limitations
 
-- The `SessionStart` hook's text was verified by running the script directly — it was **not** verified as an actual hook firing inside a live Claude Code session, because the plugin was installed mid-session and Claude Code doesn't retroactively inject a newly-installed plugin's hook output into an already-running session. Try it in a fresh session if you want to confirm this yourself.
 - `claude plugin details` reports `MCP servers (0)` in its token-cost breakdown even though the MCP server is actually connected (confirmed via `claude mcp list`) — this looks like the cost report counts MCP servers in a different bucket (a separate process, not a context-token load), but we haven't dug into Claude Code's internals to confirm that's actually what's happening.
 - The `orkestra` skill's 11-stage pipeline is a generalization of a protocol proven in one production codebase. It has not yet been triggered live, end to end, inside a fresh Claude Code session via the `orkestra:` prefix — that's the next thing to verify before leaning on it for anything real.
 - No install has been run on macOS or Linux. Everything above was verified on Windows.

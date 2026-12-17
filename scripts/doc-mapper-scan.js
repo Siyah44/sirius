@@ -25,24 +25,40 @@ function loadModuleMap() {
     return { config: JSON.parse(readFileSync(path, 'utf8')), isDefault };
 }
 
+// git her platformda .exe (Windows dahil, claude'un .cmd sarmalayicisindan
+// farkli -- dogrulandi: `where git` iki sonuc da .exe) -- shell:true GEREKSIZ,
+// ayrica relPath git ls-files CIKTISINDAN gelen degisken bir deger oldugu icin
+// shell:true ile birlikte gercek bir komut enjeksiyon riski olusturuyordu.
 function listRepoFiles() {
-    // git ls-files: shell:true gerekli (Windows'ta .cmd sarmalayicisi, bkz.
-    // doctor-scan.js'teki ayni bulgu). Args SABIT, disaridan girdi yok.
     try {
-        const out = execFileSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8', shell: true }); // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
+        const out = execFileSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8' });
         return out.split('\n').map((s) => s.trim()).filter(Boolean);
     } catch {
         return [];
     }
 }
 
-function lastCommitDate(relPath) {
+// Dosya basina ayri bir 'git log' sureci acmak yuzlerce dosyada yavas --
+// TEK gecişte tum geçmiş taranır, her dosyanin EN SON (en yeni commit,
+// log varsayilan olarak en yeniden en eskiye sıralar) gordugu tarih map'e
+// yazilir, sonraki gorulmeler atlanir.
+function buildCommitDateMap() {
+    const map = new Map();
+    let out;
     try {
-        const out = execFileSync('git', ['log', '-1', '--format=%ad', '--date=short', '--', relPath], { cwd: repoRoot, encoding: 'utf8', shell: true }); // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-        return out.trim() || null;
+        out = execFileSync('git', ['log', '--name-only', '--date=short', '--pretty=format:\x01%ad'], { cwd: repoRoot, encoding: 'utf8' });
     } catch {
-        return null;
+        return map;
     }
+    let currentDate = null;
+    for (const line of out.split('\n')) {
+        if (line.startsWith('\x01')) {
+            currentDate = line.slice(1).trim();
+        } else if (line.trim() && currentDate && !map.has(line.trim())) {
+            map.set(line.trim(), currentDate);
+        }
+    }
+    return map;
 }
 
 // Regex KULLANMAZ (ReDoS riskini mimari olarak ortadan kaldirir) -- "*" joker
@@ -81,13 +97,14 @@ function main() {
     }
 
     const allFiles = listRepoFiles();
+    const commitDates = buildCommitDateMap();
     const summary = [];
     const detail = {};
 
     for (const mod of config.modules) {
         const matched = allFiles
             .filter((f) => matchesPrefix(f, mod.pathPrefixes))
-            .map((path) => ({ path, date: lastCommitDate(path) }));
+            .map((path) => ({ path, date: commitDates.get(path) ?? null }));
         const filePath = join(repoRoot, config.stateDir, `STATE_${mod.name}.md`);
         const header = `# ${mod.name} — Durum Belgesi\n\n(Bu başlığın altına elle notlar eklenebilir, Sirius buraya hiç dokunmaz.)`;
         const action = upsertMarkerBlock(filePath, AUTO_BEGIN, AUTO_END, buildBlockBody(mod.name, matched), header);

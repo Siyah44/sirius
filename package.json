@@ -1,6 +1,6 @@
 {
   "name": "sirius",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "Multi-provider LLM router (free-first cost cascade), gated AI development workflow, dependency drift detection, and safe auto-generated project docs for Claude Code.",
   "keywords": [
@@ -20,7 +20,8 @@
   "license": "MIT",
   "author": {
     "name": "DuruNexERP (Turgay Torun)",
-    "url": "https://durunex.com"
+    "url": "https://durunex.com",
+    "social": "https://www.instagram.com/turgay_torun33"
   },
   "homepage": "https://durunex.com",
   "type": "module",
