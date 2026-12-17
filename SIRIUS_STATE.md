@@ -221,3 +221,130 @@ HOOK OLARAK tetiklenmesi test edilmedi).
   ile zaten kısmen karşılanıyor (Tier A otomatik, Tier B kullanıcı onaylı).
 - Yerel test kurulumu (`--scope local`) hâlâ bu makinede kurulu duruyor —
   kullanıcı "kaldır" demedikçe dokunulmadı.
+
+---
+
+## FAZ 6 — GEMINI DÜZELTMELERİ + GERÇEK YAYIN (2026-12-17, TAMAMLANDI)
+
+### Gemini code review bulguları (2 tur, hepsi koddan doğrulanıp düzeltildi)
+1. `scripts/doctor-scan.js` — eksik `mkdirSync` (temiz kurulumda `ENOENT`),
+   ayrıca `LOG_PATH` yanlışlıkla `__dirname` tabanlıydı (eklentinin kendi
+   kurulu dizinine yazıyordu, kullanıcının projesine değil) — `process.cwd()`
+   tabanlı yapıldı.
+2. `skills/orkestra-doctor/SKILL.md`, `skills/doc-mapper/SKILL.md` —
+   `node scripts/...` komutları kullanıcının kendi projesinden çalıştırılınca
+   script bulunamıyordu, `${CLAUDE_PLUGIN_ROOT}/scripts/...` ile düzeltildi
+   (3 ayrı komut).
+3. `scripts/doc-mapper-scan.js` — git için gereksiz `shell: true` kaldırıldı
+   (git `.exe`, `relPath` değişkeniyle birlikte gerçek bir risk), dosya
+   başına ayrı `git log` yerine tek geçişli `buildCommitDateMap()`, ayrıca
+   varsayılan 1MB `execFileSync` `maxBuffer`'ı büyük repoda sessizce
+   `ENOBUFS` atıp tüm tarihleri "bilinmiyor" gösteriyordu, 50MB'a çıkarıldı.
+4. `mcp/router-server.js` — MCP server sürümü (`0.2.0` kalmıştı)
+   plugin.json/package.json ile senkronize edildi, process-ömürlü 5dk kota
+   cooldown eklendi (`quotaCooldownUntil` Map, test için
+   `_resetQuotaCooldowns()` export edildi — testler arası state sızıntısı
+   bulunup düzeltildi).
+5. `scripts/lib/marker-upsert.js` — `split(endMarker)[1]` yerine
+   `indexOf`/`lastIndexOf` tabanlı güvenli sınır bulma (marker metni
+   dosyada yanlışlıkla tekrar geçerse veri kaybı riski kapatıldı).
+6. `.claude-plugin/marketplace.json` — "otomatik arac kurulumu" ifadesi
+   projenin kendi "asla otomatik kurulum yok" ilkesiyle çelişiyordu,
+   düzeltildi.
+7. `config/tool-versions.lock.json` — semgrep-cli kurulum komutu
+   `pip install semgrep==1.146.0` ile sürüme pinlendi.
+8. `README.md` — "Honest limitations" ile "Installation Step 2" arasındaki
+   SessionStart hook çelişkisi (biri "doğrulanmadı" derken diğeri
+   "doğrulandı" diyordu) giderildi; olmayan bir "checksum" iddiası
+   kaldırıldı; "programatik kural" ifadesi netleştirildi (kod-seviyesi gate
+   DEĞİL, modelin uyması istenen bir talimat olduğu açıkça yazıldı).
+9. `tests/router.test.js`'e cooldown davranışını doğrulayan yeni test
+   eklendi — toplam 11/11 PASS.
+
+Sürüm `0.4.2`'ye çıkarıldı, `CHANGELOG.md` güncellendi, 2 commit halinde
+(`7576d6f`, `ba82b16`) kaydedildi.
+
+### Yayın öncesi README iyileştirmeleri
+- Demo GIF (`assets/sirius-demo.gif`, kullanıcının verdiği dosya) başlığın
+  hemen altına eklendi (EN+TR).
+- SEO-spam izlenimi veren üstteki "Keywords:" paragrafı kaldırıldı (aynı
+  kelimeler zaten GitHub Topics'te).
+- "What problems this solves / What it actually does / Who this is for"
+  (TR: "Hangi sorunları çözer / Ne işe yarar / Kim kurmalı") konumlandırma
+  bölümleri eklendi — kullanıcının verdiği pazarlama metni, mevcut
+  kanıt-odaklı üslupla çelişmeyecek şekilde yeniden yazıldı.
+- Kurulum Adım 1'e `git clone` komutu eklendi.
+- Yazar bilgisine Instagram (`@turgay_torun33`) eklendi (plugin.json,
+  package.json, README).
+
+### Gerçek GitHub yayını (TAMAMLANDI)
+- Repo oluşturuldu: **https://github.com/Siyah44/sirius** (public,
+  `gh repo create` ile, kullanıcı onayı alındıktan sonra — görünürlük
+  sorusuna 60sn yanıt gelmeyince önerilen varsayımla devam edildi).
+- `master` branch push edildi, 15 topic eklendi (claude-code,
+  claude-code-plugin, mcp, mcp-server, model-context-protocol,
+  ai-agent-orchestration, multi-agent, llm-router, llm-fallback,
+  cost-optimization, ai-code-review, ai-agents, developer-tools,
+  documentation-generator, nodejs).
+- About: description + Website (`https://durunex.com`) ayarlandı.
+- `v0.4.2` GitHub Release yayınlandı (CHANGELOG notlarıyla):
+  https://github.com/Siyah44/sirius/releases/tag/v0.4.2
+
+### Glama MCP dizini kaydı (TAMAMLANDI)
+- Kullanıcı kendi hesabıyla (bimbilgisayar@gmail.com) glama.ai'a kayıt
+  oldu, server'ı ekledi: **https://glama.ai/mcp/servers/Siyah44/sirius**
+  (indekslenmesi birkaç dakika sürdü, ilk denemelerde 404 verdi).
+- Server'ı "Claim" edip GitHub hesabına (Siyah44) bağladı.
+- Admin → Dockerfile formu dolduruldu — **ilk deneme FAILED** (`spawn tsx
+  ENOENT`, CMD argümanı yanlışlıkla `tsx` kullanmıştı), CMD
+  `["node", "mcp/router-server.js"]` olarak düzeltilip **Build & Release**
+  ile 2. denemede SUCCESS oldu (test ID `01a285aa-...`, 2026-12-17 20:21),
+  release `0.1.0` yayınlandı, Discovery score 8%→58%.
+- README'ye Glama badge + backlink + router bölümüne referans eklendi,
+  ayrıca commit edilip push edildi (`4d29b86` — bu adımı ben unutup sonra
+  fark ettim, ders: badge eklerken commit/push'u da AYNI anda yap).
+- **Önemli kısıt doğrulandı**: Playwright MCP aracım kullanıcının kendi
+  Chrome oturumundan TAMAMEN ayrı/izole bir tarayıcı başlatıyor — kullanıcı
+  "ekranı kullan" dese bile onun oturumunu göremem/kullanamam, kimlik
+  doğrulama gerektiren her adım (kayıt, claim, OAuth) kullanıcının kendi
+  tarayıcısında yapılmak zorunda. Bu oturumda 3 kez yanlış anlaşılıp
+  düzeltildi — ileride aynı soru gelirse tekrar en baştan anlatmaya gerek
+  yok, bu notu referans al.
+
+### Awesome list PR'ları — DURUM
+- **`appcypher/awesome-mcp-servers`**: Fork'landı, satır eklendi, PR
+  denendi — **repo 1 Ağustos 2026'da arşivlenmiş**, GitHub arşivlenmiş
+  repoya PR'ı reddediyor. (İlk bulgudaki "GraphQL/REST yetki hatası"
+  teorisi — 2FA eksikliği — YANLIŞ çıktı, gerçek sebep buydu; aynı hata
+  mesajı/404 hem GraphQL hem REST'te arşivlenmiş repo yüzünden geliyormuş.)
+  **Vazgeçildi, tekrar denenmeyecek.**
+- **`wong2/awesome-mcp-servers`**: CONTRIBUTING'de "We do not accept PRs,
+  submit at mcpservers.org/submit" — PR yolu yok, sadece web formu. PR
+  denenmedi. Kullanıcı isterse ayrıca formu kendisi doldurabilir
+  (otomatik yapılmadı, düşük öncelik).
+- **`punkpeye/awesome-mcp-servers`** (99K yıldız) — **PR AÇILDI, BEKLİYOR**:
+  https://github.com/punkpeye/awesome-mcp-servers/pull/23534
+  Development Tools bölümüne, format birebir mevcut girdilerle eşleşecek
+  şekilde (`[owner/repo](url) [![... MCP server](glama badge)](glama url)
+  <dil-ikonu> <scope-ikonu> <os-ikonları> - açıklama.`) eklendi. Backlink
+  şartı Glama kaydıyla zaten karşılanıyordu.
+- **`hesreallyhim/awesome-claude-code`** (60K yıldız) — **BEKLEMEDE,
+  14 GÜN SONRASI İÇİN**: CONTRIBUTING'de PR YASAK ("Do not open a PR",
+  "not possible to submit a resource recommendation using the gh CLI"),
+  tek yol web issue formu (`issues/new?template=recommend-resource.yml`)
+  VE bunu bir İNSAN doldurmalı (agent/otomasyon yasak — "resource
+  recommendations must be created by human beings"). Ayrıca sabit eşik:
+  repo ilk commit'ten beri en az 14 gün + aktif commit GEREKLİ (veya 100+
+  yıldız) — Sirius 2026-12-17'de yayınlandığı için bu eşiği henüz
+  karşılamıyor, 14 gün önce başvuru otomatik kapanıyor.
+  **➜ 2026-12-31'den (14 gün sonra) ÖNCE başvurulmayacak, kullanıcı o
+  tarihte formu kendisi dolduracak.**
+
+### AÇIK MADDE — 14 GÜN SONRASI HATIRLATICI
+- **Tarih: 2026-12-31 veya sonrası.** Kullanıcıya hatırlat: repo artık
+  14 gün + aktif commit şartını karşılıyor olmalı (repo 2026-12-17'de
+  oluşturuldu, aradan commit'ler geçtiyse "aktif gelişim" şartı da
+  sağlanmış olur) → `hesreallyhim/awesome-claude-code`'a
+  https://github.com/hesreallyhim/awesome-claude-code/issues/new?template=recommend-resource.yml
+  formunu KULLANICI kendisi doldursun (ben dolduramam, kural böyle).
+  Doldururken: açıklama tek satır, satış dili yok, emoji yok (repo kuralı).
