@@ -108,14 +108,33 @@ No proprietary CSS was copied into this public repo — every pattern is describ
 - The `orkestra` skill's 11-stage pipeline is a generalization of a protocol proven in one production codebase. It has not yet been triggered live, end to end, inside a fresh Claude Code session via the `orkestra:` prefix — that's the next thing to verify before leaning on it for anything real.
 - No install has been run on macOS or Linux. Everything above was verified on Windows.
 
-## Installation
+## Installation — step by step
 
+**Step 1 — Add the marketplace and install:**
 ```bash
 claude plugin marketplace add ./sirius
 claude plugin install sirius@sirius-marketplace
 ```
 
-Then run `/plugin configure sirius@sirius-marketplace` (or pass `--config KEY=VALUE` at install time) to set API keys for whichever providers you want. Every `userConfig` key below is optional:
+**Step 2 — Run `/clear` (or start a new Claude Code session). Do this before anything else.**
+Claude Code only runs a plugin's `SessionStart` hook at the start of a session. The install you just ran happened *mid-session* — that session's `SessionStart` hook already fired once, *before* Sirius existed, and won't fire again until the next `startup`, `resume`, or `clear`. Skip this step and Sirius is technically installed but its session hook — including the automatic first-run dependency scan from Step 3 — never actually activates; you'd be left thinking setup is done when it isn't. **Verified directly**, not assumed: installing mid-session and inspecting that session's transcript confirmed the hook did not fire; running a fresh session (and separately, `/clear`) did, and the transcript showed the hook's exact output.
+
+**Step 3 — On that first post-clear message, Sirius scans automatically and tells you what's missing.**
+No action needed from you here — the `SessionStart` hook runs `orkestra-doctor`'s scan by itself on the first session after install and adds the result to Claude's context. You'll see something like:
+```
+Sirius eklentisi aktif. [...]
+Ilk kurulum taramasi (orkestra-doctor otomatik calisti):
+  - [eksik] some-plugin -> claude plugin install some-plugin@marketplace
+  - [manuel_dogrulanmali] some-cli -> pip install some-cli==1.2.3
+Kullaniciya bu listeyi goster, hangilerini kurmak istedigini SOR -- hicbirini onaysiz kurma.
+```
+Claude will show you this list and ask which ones you want installed — nothing is installed automatically, and this only runs once (a marker file in the plugin's persistent data directory prevents it from repeating on every session).
+
+**Step 4 — Set API keys for whichever providers you want (all optional):**
+```bash
+/plugin configure sirius@sirius-marketplace
+```
+or pass `--config KEY=VALUE` at install time instead. Every key below is optional — leave any blank and that provider is skipped in the cascade.
 
 | Key | Provider |
 |---|---|
@@ -124,6 +143,8 @@ Then run `/plugin configure sirius@sirius-marketplace` (or pass `--config KEY=VA
 | `deepseek_api_key` | DeepSeek (paid) |
 | `openai_api_key` | OpenAI (paid) |
 | `anthropic_api_key` | Anthropic Claude API (paid) |
+
+That's it — no further setup. From here, the `orkestra:` prefix triggers the gated workflow, the router picks a provider automatically, and `orkestra-doctor`/`doc-mapper` are available as skills whenever you need them.
 
 ## Running the tests yourself
 
