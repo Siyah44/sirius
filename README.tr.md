@@ -1,16 +1,36 @@
 # Sirius
 
+![Sirius demo](assets/sirius-demo.gif)
+
 *[Read this in English / İngilizce için tıklayın → README.md](README.md)*
 
 **Çok sağlayıcılı LLM yönlendirme, gate'li (onay kapılı) AI destekli geliştirme iş akışları, bağımlılık tespiti ve güvenli otomatik-üretilen proje dokümantasyonu sağlayan bir Claude Code eklentisi.**
-
-Anahtar kelimeler: Claude Code plugin, MCP server, AI agent orchestration, multi-provider LLM router, free-tier-first cost cascade, OpenAI-compatible API router, Anthropic Messages API router, LLM fallback, cost optimization for AI coding agents, plan-review-implement-test workflow, AI code review automation, dependency version pinning, project documentation generator, Claude Code skills, Claude Code subagents, Claude Code hooks.
 
 Turgay Torun / DuruNexERP tarafından geliştirildi ([durunex.com](https://durunex.com), [durubot.com](https://durubot.com) — gerçek, canlı production siteleri), gerçek bir ERP kod tabanında production'da çalışan çok-ajanlı bir orkestrasyon protokolünden genelleştirilerek çıkarıldı. Instagram'da takip edin: [@turgay_torun33](https://www.instagram.com/turgay_torun33).
 
 Kurup kurmayacağına karar vermeye çalışıyorsan: aşağıdaki her iddia gerçek bir test çalıştırması, gerçek bir API çağrısı veya geliştirirken bulup düzelttiğimiz gerçek bir hata ile destekleniyor. Burada hiçbir şey iddialı/temenni değil. Henüz *kanıtlanmamış* bir şey varsa, bu [Dürüst sınırlamalar](#dürüst-sınırlamalar) bölümünde açıkça etiketlendi.
 
 ---
+
+## Hangi sorunları çözer
+
+- **Kontrolsüz AI kod değişikliği** — modelin planı aşıp dosyalara dalması, geçen testleri sessizce bozması veya geri dönüşü zor bir işlemi (DB migration, silme, canlı deploy) sormadan yapması.
+- **API maliyet ve kota kesintisi** — tek bir sağlayıcıya bağımlı kalmak yerine ücretsiz/ucuz katmandan başlayıp kota dolunca otomatik sıradakine geçmek.
+- **Dokümantasyonun ezilmesi** — otomatik üretilen modül belgelerinin, bir insanın elle yazdığı notları silmesi.
+- **Sessiz, riskli kurulumlar** — eksik bağımlılığı fark edip arkadan habersiz kurmaya kalkan bir araç yerine, önce sorup onay bekleyen bir mekanizma.
+
+## Ne işe yarar
+
+- **Ücretsizden ücretliye LLM yönlendirme** (`sirius-router`): Groq → NVIDIA NIM → DeepSeek → OpenAI → Claude sırasıyla dener, `429`/kota sinyalinde pes etmek yerine geçici olarak o sağlayıcıyı atlar.
+- **Gate'li geliştirme süreci** (`orkestra`): plan → bağımsız salt-okuma review → baseline-vs-yeni test ayrımı → diff kontrolü → zorunlu insan onayı; hangi gate'lerin zorunlu olduğu risk seviyesine (LOW–CRITICAL) göre ölçeklenir.
+- **Güvenli modül haritalama** (`doc-mapper`): git geçmişinden modül başına `STATE_*.md` üretir; işaretli blok dışındaki elle yazılmış notlara asla dokunmaz.
+- **Bağımlılık denetimi** (`orkestra-doctor`): ilk oturumda eksik veya sürümü kaymış araçları raporlar, kurulum komutunu çalıştırmayı sana bırakır.
+- **Düşük context maliyeti, gizli davranış yok:** oturum başına ~1.372 token ek yük (ölçülmüş, aşağıda), varsayılan olarak `CLAUDE.md`'ne dokunmaz, ne yapıp ne yapmadığını açıkça söyler.
+
+## Kim kurmalı
+
+- **Kurmaya değer** eğer Claude Code'u orta/büyük, finansal veya çoklu-kiracı (production) bir kod tabanında kullanıyorsan ve AI değişikliklerinin tek seferlik, denetimsiz bir geçiş yerine disiplinli bir süreçten geçmesini istiyorsan.
+- **Muhtemelen gerek yok** eğer hızlı prototip, tek seferlik script veya basit denemeler yapıyorsan — gate'ler orada bir karşılığı olmayan sürtünme ekler.
 
 ## Bu neden var
 
@@ -111,8 +131,9 @@ Bu açık repoya hiçbir tescilli CSS kopyalanmadı — her desen, kendi stack'i
 
 ## Kurulum — adım adım
 
-**Adım 1 — Marketplace'i ekle ve kur:**
+**Adım 1 — Klonla, marketplace'i ekle ve kur:**
 ```bash
+git clone https://github.com/Siyah44/sirius.git
 claude plugin marketplace add ./sirius
 claude plugin install sirius@sirius-marketplace
 ```

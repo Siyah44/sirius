@@ -1,16 +1,36 @@
 # Sirius
 
+![Sirius demo](assets/sirius-demo.gif)
+
 *[Türkçe için tıklayın / Read this in Turkish → README.tr.md](README.tr.md)*
 
 **A Claude Code plugin for multi-provider LLM routing, gated AI-driven development workflows, dependency detection, and safe auto-generated project documentation.**
-
-Keywords: Claude Code plugin, MCP server, AI agent orchestration, multi-provider LLM router, free-tier-first cost cascade, OpenAI-compatible API router, Anthropic Messages API router, LLM fallback, cost optimization for AI coding agents, plan-review-implement-test workflow, AI code review automation, dependency version pinning, project documentation generator, Claude Code skills, Claude Code subagents, Claude Code hooks.
 
 Built by Turgay Torun / DuruNexERP ([durunex.com](https://durunex.com), [durubot.com](https://durubot.com) — real, live production sites), extracted from a multi-agent orchestration protocol that has been running in production on a real ERP codebase. Follow [@turgay_torun33](https://www.instagram.com/turgay_torun33) on Instagram.
 
 If you're deciding whether to install this: every claim below is backed by a real test run, a real API call, or a real bug we found and fixed while building it. Nothing here is aspirational. Where something *isn't* proven yet, it's labeled as such in [Honest limitations](#honest-limitations).
 
 ---
+
+## What problems this solves
+
+- **Unsupervised AI code changes** — a model drifting into files outside the plan, silently breaking passing tests, or running something irreversible (a DB migration, a deletion, a live deploy) without asking first.
+- **API cost and quota cliffs** — being locked into one provider instead of starting on a free/cheap tier and falling through to the next one automatically when quota runs out.
+- **Documentation getting overwritten** — auto-generated module docs wiping out notes a human wrote by hand.
+- **Silent, risky installs** — a tool that notices missing dependencies but goes ahead and installs things behind your back instead of asking.
+
+## What it actually does
+
+- **Free-to-paid LLM routing** (`sirius-router`): falls through Groq → NVIDIA NIM → DeepSeek → OpenAI → Claude in order, temporarily skipping a provider on a `429`/quota signal instead of giving up.
+- **Gated development pipeline** (`orkestra`): plan → independent read-only review → baseline-vs-new test separation → diff check → mandatory human approval, with which gates are required scaled to risk level (LOW–CRITICAL).
+- **Safe module mapping** (`doc-mapper`): generates per-module `STATE_*.md` files from git history; never touches hand-written notes outside its marker block.
+- **Dependency check** (`orkestra-doctor`): reports missing or version-drifted tools on first session, leaves the install command for you to run.
+- **Low context cost, no hidden behavior**: ~1,372 tokens added per session (measured, see below), doesn't touch your `CLAUDE.md` by default, and says plainly what is and isn't proven yet.
+
+## Who this is for
+
+- **Worth installing** if you're running Claude Code against a mid-to-large, financial, or multi-tenant production codebase and want AI changes to go through a disciplined process instead of a single unsupervised pass.
+- **Probably not worth it** if you're doing quick prototypes, one-off scripts, or throwaway experiments — the gates add friction that has no payoff there.
 
 ## Why this exists
 
@@ -111,8 +131,9 @@ No proprietary CSS was copied into this public repo — every pattern is describ
 
 ## Installation — step by step
 
-**Step 1 — Add the marketplace and install:**
+**Step 1 — Clone, add the marketplace, and install:**
 ```bash
+git clone https://github.com/Siyah44/sirius.git
 claude plugin marketplace add ./sirius
 claude plugin install sirius@sirius-marketplace
 ```
