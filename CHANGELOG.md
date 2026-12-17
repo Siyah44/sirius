@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+- `SessionStart` hook artık ilk oturumda (CLAUDE_PLUGIN_DATA'da marker yoksa)
+  `orkestra-doctor` taramasını OTOMATİK çalıştırıp sonucu bağlama ekliyor —
+  kullanıcı bir şey yapmadan, eksik araçlar bulunup Claude'un kullanıcıya
+  sorması sağlanıyor. İkinci oturumda tekrarlanmıyor (marker dosyası).
+  Gerçek Windows bug'ı bulunup düzeltildi: Node'un dynamic `import()`'u
+  mutlak path'i doğrudan kabul etmiyor, `pathToFileURL()` gerekiyordu.
+
 ## 0.4.0 — Faz 4
 - UI tasarım bilgi tabanı (`skills/ui-design/`) — token katmanı (yapı sabit,
   renk/tema parametrik) + yapı deseni kataloğu.

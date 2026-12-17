@@ -17,14 +17,17 @@ function getInstalledPlugins() {
         // (dogrulandi: shell:true olmadan ENOENT/EINVAL). Args SABIT dizidir, disaridan
         // girdi/interpolasyon YOK -- Node'un genel "args kacislanmiyor" uyarisi burada
         // gecerli bir risk degil.
-        const out = execFileSync('claude', ['plugin', 'list', '--json'], { encoding: 'utf8', shell: true });
+        const out = execFileSync('claude', ['plugin', 'list', '--json'], { encoding: 'utf8', shell: true }); // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
         return JSON.parse(out);
     } catch {
         return null; // claude CLI yok veya --json henuz desteklenmiyor olabilir.
     }
 }
 
-function main() {
+// scanTools(): findings dizisini DONDURUR, yan etkisi yok (console'a basmaz) --
+// hem doctor-scan.js'in kendi main()'i hem de session-start.js (ilk kurulum
+// taramasi icin) bunu REUSE eder, iki ayri tarama mantigi yazilmadi.
+export function scanTools() {
     const lock = JSON.parse(readFileSync(LOCK_PATH, 'utf8'));
     const installed = getInstalledPlugins();
     const findings = [];
@@ -43,6 +46,12 @@ function main() {
         findings.push({ type: 'manuel_dogrulanmali', name: entry.name, target: entry.pinnedVersion, action: entry.installCommand, autoRun: entry.autoRun });
     }
 
+    return { installed, findings };
+}
+
+function main() {
+    const { installed, findings } = scanTools();
+
     writeFileSync(LOG_PATH, JSON.stringify({ scannedAt: new Date().toISOString(), findings }, null, 2));
 
     console.log(`=== Sirius Doctor Ozeti ===`);
@@ -55,4 +64,6 @@ function main() {
     console.log(`NOT: hicbir kurulum otomatik calistirilmadi, yukaridaki komutlari onayladiktan sonra sen calistir.`);
 }
 
-main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    main();
+}
