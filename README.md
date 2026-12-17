@@ -2,6 +2,8 @@
 
 ![Sirius demo](assets/sirius-demo.gif)
 
+[![sirius MCP server](https://glama.ai/mcp/servers/Siyah44/sirius/badge)](https://glama.ai/mcp/servers/Siyah44/sirius)
+
 *[Türkçe için tıklayın / Read this in Turkish → README.tr.md](README.tr.md)*
 
 **A Claude Code plugin for multi-provider LLM routing, gated AI-driven development workflows, dependency detection, and safe auto-generated project documentation.**
@@ -51,6 +53,8 @@ A stdio MCP server (`mcp/router-server.js`, registered as `sirius-router`) that 
 | Claude API (Anthropic) | paid | **Anthropic Messages shape** — `x-api-key` header, required `max_tokens`, `content`-block response | `claude-sonnet-5` |
 
 All five are optional — leave any provider's key blank and it's simply skipped in the cascade. The routing order, models, and endpoints live in `config/providers.default.json`, which you can edit freely.
+
+The router is also listed on [Glama's MCP server directory](https://glama.ai/mcp/servers/Siyah44/sirius), where you can browse its `route_call` tool, check its quality score, and test it live with [MCP Inspector](https://glama.ai/mcp/inspector) before installing.
 
 **Quota detection is done right, not naively.** A slow response does *not* mean a quota is exhausted — it might just mean the network is slow. The router checks the HTTP status code and response body first (`429`, `402`, substrings like `insufficient_quota` / `rate_limit` — these arrive instantly and are unambiguous), and only treats a timeout (20s per provider, configurable) as a secondary, weaker signal meaning "skip this provider for now," never "this provider is out of quota."
 
