@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.0
+- `mcp/router-server.js`: MCP server artık `instructions` alanı taşıyor
+  (İngilizce, ne zaman/nasıl kullanılacağını, ücretsiz→ücretli kaskadı ve
+  5 dakikalık kota cooldown davranışını anlatıyor) — gerçek bir stdio
+  `initialize` handshake ile doğrulandı (Glama kalite skorunu B'den A'ya
+  çıkarmak için).
+- `route_call` aracının açıklaması İngilizce, hangi sağlayıcıları hangi
+  sırayla denediğini ve 429/402'de cooldown uyguladığını net anlatacak
+  şekilde yeniden yazıldı; `inputSchema`'ya opsiyonel `system` (string) ve
+  `max_tokens` (1-8192 arası tam sayı) parametreleri eklendi — hem
+  OpenAI-uyumlu (`system` mesajı + `max_tokens`) hem Anthropic (`system`
+  alanı + `max_tokens`) isteklerine doğru bağlandı.
+- Yeni `list_providers` aracı: her sağlayıcı için `id`, `label`, `tier`,
+  `model`, `configured` (boolean) ve `cooldownRemainingSec` döner — API
+  anahtarının kendisi hiçbir zaman dönmez (test ile doğrulandı).
+- Yeni `reset_cooldowns` aracı: tek bir sağlayıcının (`provider_id`) veya
+  tüm sağlayıcıların bellek-içi kota cooldown'ını temizler, hangi
+  sağlayıcıların gerçekten sıfırlandığını döner.
+- `tests/router.test.js`'e 7 yeni test eklendi (cooldown reset sonrası
+  gerçek yeniden deneme, `system`/`max_tokens`'ın hem OpenAI-uyumlu hem
+  Anthropic gövdesine doğru gittiği, `list_providers`'ın anahtar
+  sızdırmadığı) — toplam 16/16 PASS.
+
 ## 0.4.2
 - Gemini code review bulgularının tamamı doğrulanıp gerçek olanlar düzeltildi:
   `doctor-scan.js`'de eksik `mkdirSync` (temiz kurulumda ENOENT), skill
