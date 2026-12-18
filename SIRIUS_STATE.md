@@ -1,3 +1,19 @@
+## FAZ 7 — v0.5.0: MCP kalite skoru icin router zenginlestirmesi (2026-12-18, TAMAMLANDI)
+
+Amac: Glama MCP dizin kalite skorunu B (3.1/5.0) -> A'ya cikarmak.
+- `mcp/router-server.js`: McpServer'a Ingilizce `instructions` eklendi
+  (gercek stdio `initialize` handshake ile dogrulandi), `route_call`
+  aciklamasi Ingilizce yeniden yazildi + opsiyonel `system`/`max_tokens`
+  parametreleri (OpenAI-uyumlu ve Anthropic govdelerine ayri ayri dogru
+  baglandi), yeni araclar: `list_providers` (API anahtari ASLA donmez) ve
+  `reset_cooldowns`.
+- `tests/router.test.js`: 7 yeni test, toplam 16/16 PASS.
+- Surum `0.5.0` (package.json, plugin.json, router-server.js senkron),
+  CHANGELOG guncellendi, commit `32f01bf`, push edildi,
+  https://github.com/Siyah44/sirius/releases/tag/v0.5.0 yayinlandi.
+
+---
+
 # SIRIUS — DURUM BELGESİ (`SIRIUS_STATE.md`)
 
 **Konum:** `C:\laragon\www\sirius` (kaynak projeden TAMAMEN bağımsız, ayrı
