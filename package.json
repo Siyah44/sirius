@@ -1,8 +1,25 @@
 {
-  "name": "sirius",
-  "version": "0.5.0",
-  "private": true,
-  "description": "Multi-provider LLM router (free-first cost cascade), gated AI development workflow, dependency drift detection, and safe auto-generated project docs for Claude Code.",
+  "name": "aisentinel",
+  "version": "0.7.0",
+  "description": "Universal stdio MCP server: free-first multi-provider LLM router, cross-model code review, and a live savings counter. Works with Claude Code, Cursor, Codex CLI, Windsurf, and Antigravity. Standalone npx package (`npx -y aisentinel`) and the engine behind the Sirius Claude Code plugin.",
+  "bin": {
+    "aisentinel": "./mcp/router-server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Siyah44/sirius.git"
+  },
+  "files": [
+    "mcp/",
+    "config/",
+    "scripts/",
+    "skills/",
+    "agents/",
+    "hooks/",
+    ".claude-plugin/",
+    "README.md",
+    "LICENSE"
+  ],
   "keywords": [
     "claude-code",
     "claude-code-plugin",
@@ -15,7 +32,11 @@
     "cost-optimization",
     "ai-code-review",
     "developer-tools",
-    "documentation-generator"
+    "documentation-generator",
+    "cursor",
+    "codex",
+    "windsurf",
+    "antigravity"
   ],
   "license": "MIT",
   "author": {

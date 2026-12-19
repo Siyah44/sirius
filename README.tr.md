@@ -4,7 +4,7 @@
 
 *[Read this in English / İngilizce için tıklayın → README.md](README.md)*
 
-**Çok sağlayıcılı LLM yönlendirme, gate'li (onay kapılı) AI destekli geliştirme iş akışları, bağımlılık tespiti ve güvenli otomatik-üretilen proje dokümantasyonu sağlayan bir Claude Code eklentisi.**
+**Evrensel bir stdio MCP server — Claude Code, Cursor, OpenAI Codex CLI, Windsurf, Antigravity ve her standart MCP istemcisiyle çalışır — çok sağlayıcılı LLM yönlendirme, çapraz-model kod denetimi ve canlı tasarruf sayacı sağlar. Aynı router'ın üzerine kurulu tam bir Claude Code eklentisi olarak da gelir**, gate'li (onay kapılı) AI destekli geliştirme iş akışı, bağımlılık tespiti ve güvenli otomatik-üretilen proje dokümantasyonu ekler.
 
 Turgay Torun / DuruNexERP tarafından geliştirildi ([durunex.com](https://durunex.com), [durubot.com](https://durubot.com) — gerçek, canlı production siteleri), gerçek bir ERP kod tabanında production'da çalışan çok-ajanlı bir orkestrasyon protokolünden genelleştirilerek çıkarıldı. Instagram'da takip edin: [@turgay_torun33](https://www.instagram.com/turgay_torun33).
 
@@ -21,8 +21,9 @@ Kurup kurmayacağına karar vermeye çalışıyorsan: aşağıdaki her iddia ger
 
 ## Ne işe yarar
 
-- **Ücretsizden ücretliye LLM yönlendirme** (`sirius-router`): Groq → NVIDIA NIM → DeepSeek → OpenAI → Claude sırasıyla dener, `429`/kota sinyalinde pes etmek yerine geçici olarak o sağlayıcıyı atlar.
-- **Gate'li geliştirme süreci** (`orkestra`): plan → bağımsız salt-okuma review → baseline-vs-yeni test ayrımı → diff kontrolü → zorunlu insan onayı; hangi gate'lerin zorunlu olduğu risk seviyesine (LOW–CRITICAL) göre ölçeklenir.
+- **Ücretsizden ücretliye LLM yönlendirme** (`sirius-router`): Groq → NVIDIA NIM → DeepSeek → OpenAI → Claude sırasıyla dener (ya da `task_type` ile göreve göre bir sıra), `429`/kota sinyalinde pes etmek yerine geçici olarak o sağlayıcıyı atlar — artık sadece Claude Code içinde değil, `npx aisentinel` ile herhangi bir MCP istemcisinde de bağımsız kurulabiliyor.
+- **Çapraz-model kod denetimi** (`second_opinion`): diff'i kodu yazanın DIŞINDA bir sağlayıcıya gönderir, Claude kendi işine kendi not vermez; **canlı tasarruf sayacı** (`get_savings_report`): ücretsiz/ucuz bir sağlayıcının Claude yerine ne sıklıkla kullanıldığını izler ve tahmini USD tasarrufunu hesaplar.
+- **Gate'li geliştirme süreci** (`orkestra`): plan → bağımsız salt-okuma review → baseline-vs-yeni test ayrımı → diff kontrolü → zorunlu insan onayı; hangi gate'lerin zorunlu olduğu risk seviyesine (LOW–CRITICAL) göre ölçeklenir. Reviewer'ın CRITICAL/HIGH-zorunlu-REJECT kuralı ve plan-kapsam kontrolü artık kod seviyesinde zorlanıyor (`validate_review` MCP aracı), dar kapsamlı bir `PreToolUse` hook'u da 4 yıkıcı komut desenini (dosya sistemi kökünü silme, main/master'a force-push, yıkıcı SQL, gizli anahtar sızdırma) çalışmadan önce onay sorusuna çeviriyor.
 - **Güvenli modül haritalama** (`doc-mapper`): git geçmişinden modül başına `STATE_*.md` üretir; işaretli blok dışındaki elle yazılmış notlara asla dokunmaz.
 - **Bağımlılık denetimi** (`orkestra-doctor`): ilk oturumda eksik veya sürümü kaymış araçları raporlar, kurulum komutunu çalıştırmayı sana bırakır.
 - **Düşük context maliyeti, gizli davranış yok:** oturum başına ~1.372 token ek yük (ölçülmüş, aşağıda), varsayılan olarak `CLAUDE.md`'ne dokunmaz, ne yapıp ne yapmadığını açıkça söyler.
@@ -58,6 +59,12 @@ Claude'un Messages API'si, diğer dört sağlayıcının paylaştığı OpenAI-u
 
 **Kanıtlandı:** kasıtlı olarak geçersiz bir anahtarla yapılan bir istek Groq'un gerçek production uç noktasına ulaştı ve gerçek bir `401 Invalid API Key` cevabı aldı — `userConfig.sensitive`'dan eklenti manifestinin `${user_config.*}` değişken yerine koymasından MCP server'ın gerçek ortam değişkenine kadar tüm yol uçtan uca işletildi, sadece izole birim testi değil.
 
+**Göreve duyarlı yönlendirme.** `route_call` opsiyonel bir `task_type` alır (`"bulk"` [varsayılan — yukarıdaki ücretsiz-önce kaskad değişmez], `"code"`, `"review"`, `"architecture"`) ve her zaman ücretsiz-önce gitmek yerine hangi sağlayıcının önce denendiğini değiştirir: `"code"` kodlama odaklı ücretli sağlayıcıları (DeepSeek, OpenAI) ücretsiz katmandan önce dener; `"review"`/`"architecture"` en güçlü muhakeme sağlayıcılarını (Claude, OpenAI, DeepSeek) önce dener, bunlardan hiçbiri yapılandırılmamışsa ancak o zaman ücretsiz sağlayıcılara düşer. `task_type` hiç verilmezse 0.7.0 öncesiyle BİREBİR aynı sıra üretilir — bu eklendi, davranış değiştirilmedi.
+
+**Çapraz-model bağımsız kod denetimi (`second_opinion`).** Bir `diff`'i (ve opsiyonel bir `plan`'ı) kodu yazan sağlayıcı DIŞINDA birine gönderir — `exclude_provider` varsayılan olarak `"anthropic"`, özellikle Claude'un kendi işine kendi not vermesini önlemek için — `"review"` görev-türü sırasını ve `agents/reviewer.md`'nin kullandığı AYNI `DECISION`/`CRITICAL`/`HIGH`/... formatını zorlayan sıkı bir bağımsız-reviewer sistem promptunu kullanarak. Ham cevap otomatik olarak aynı `validate_review` kapısından geçirilir (aşağıya bakın), `{ providerUsed, modelUsed, rawReview, gateResult }` döner.
+
+**Canlı tasarruf sayacı (`get_savings_report`).** Her başarılı `route_call` çağrısı yerel bir deftere (`scripts/lib/savings-ledger.js`) kaydedilir — `CLAUDE_PLUGIN_DATA` altında veya OS temp dizininde bir JSON dosyası, asla senin git reponda değil. Token sayıları, cevapta varsa sağlayıcının kendi `usage` alanından gelir, yoksa chars/4 tahmini kullanılır (`estimated: true` ile işaretlenir). `get_savings_report` toplam çağrı, ücretsiz-katman oranı, sağlayıcı bazlı döküm ve dogrudan Claude Sonnet'e kıyasla tahmini toplam USD tasarrufu döner — kaba, blended USD/1M-token oranları kullanılarak, açıkça tahmini olarak işaretlenir, gerçek faturalama değil.
+
 ### 2. Orkestra — tek seferlik bir prompt değil, gate'li bir geliştirme iş akışı
 
 `skills/orkestra/`, hangi gate'lerin zorunlu olduğunu değiştiren dört risk katmanıyla 11 aşamalı bir pipeline uygular:
@@ -70,7 +77,7 @@ Claude'un Messages API'si, diğer dört sağlayıcının paylaştığı OpenAI-u
 - **HIGH** — kimlik doğrulama, yetkilendirme, ödeme/finansal hesaplama, çoklu-kiracı izolasyonu, geri alınamaz silme. Tam regresyon + bağımsız diff review + (UI varsa) E2E **zorunlu**.
 - **CRITICAL** — muhasebe/defter mekanikleri, güvenlik altyapısı, kimlik doğrulama çekirdeği, canlı DB migration'ı, doğrudan production etkisi. HIGH'ın tamamı + **zorunlu insan onayı**, tur limitleri gevşetilmez.
 
-Review kararı bir modelin "genel izlenimine" bırakılmaz — reviewer'ın uyması talimatıyla verilen sabit bir kuraldır: **CRITICAL veya HIGH bir bulgu varsa `DECISION: REJECT` zorunludur, nokta.** Bir reviewer HIGH bir bulgu listelerken yine de onaylamaya çalışırsa, bu çıktı `INVALID_REVIEW_DECISION` olarak işaretlenir ve modelin ne dediğinden bağımsız olarak reddedilmiş sayılır. Bunun ne olduğu konusunda net olmakta fayda var: bu, modelin uyması istenen bir TALİMATTIR, reviewer'ın çıktısını ayrıştırıp çalıştırmayı durduran kod seviyesinde bir kapı DEĞİLDİR — bugün bunu zorlayan bir script yok. Kuralın kendisi yeni değil — bu projenin çıkarıldığı production kod tabanında sentetik bir fixture testiyle (kasıtlı olarak güvenlik açığı içeren bir diff'in doğru şekilde REJECT tetiklemesi) doğrulanmış bir kuralın genelleştirilmiş hali.
+Review kararı bir modelin "genel izlenimine" bırakılmaz — reviewer'ın uyması talimatıyla verilen sabit bir kuraldır: **CRITICAL veya HIGH bir bulgu varsa `DECISION: REJECT` zorunludur, nokta.** 0.6.0'dan itibaren bu artık sadece talimat değil, koda da bağlanmış durumda: `validate_review` MCP aracı (`mcp/router-server.js`) reviewer'ın ham metnini ayrıştırır ve `DECISION: APPROVE` gerçek (yok/none/-/boş dışında) bir CRITICAL veya HIGH bulgusuyla birlikte geldiğinde — reviewer'ın metni ne derse desin — `valid: false`, `code: "INVALID_REVIEW_DECISION"`, `enforcedDecision: "REJECT"` döner. Ayrıca onaylı planın dosya listesini gerçek değişen dosyalarla (ör. `git diff --name-only`) karşılaştırıp plan dışına çıkan her dosyayı kapsam ihlali olarak işaretler (`scopeViolation`, `outOfScopeFiles`). Hâlâ duran sınırı net koymakta fayda var: `validate_review` reviewer cevap verdikten sonra orkestrasyonu yürüten modelin ÇAĞIRMAYI SEÇMESİ gereken bir araçtır — her agent turunda otomatik devreye giren bir araya girici değildir, yani çağırmayı atlayan bir model kontrolü tamamen atlamış olur. Kuralın kendisi yeni değil — bu projenin çıkarıldığı production kod tabanında sentetik bir fixture testiyle (kasıtlı olarak güvenlik açığı içeren bir diff'in doğru şekilde REJECT tetiklemesi) doğrulanmış bir kuralın genelleştirilmiş hali.
 
 **Zorunlu insan onayı tetikleyicileri** — akış ortasında bile, önceki "devam et" onayından bağımsız olarak durdurur: production deploy / `git push` / canlı sunucuya dosya yükleme, DB migration çalıştırma, `DROP` / `TRUNCATE` / toplu `DELETE`, geri dönüşü zor bir finansal kayıt değişikliği, kimlik bilgisi veya güvenlik politikası değişikliği, harici bir servise gerçek istek (ödeme, belge gönderimi, gerçek e-posta/SMS).
 
@@ -110,24 +117,98 @@ Modül haritasındaki glob eşleştirmesi (`"core/*Service.php"` gibi `pathPrefi
 
 Bu açık repoya hiçbir tescilli CSS kopyalanmadı — her desen, kendi stack'inde (vanilla JS, React, Vue, ne kullanıyorsan) uygulayabilmen için jenerik olarak tanımlandı.
 
-### Oturum hook'u
+### Hook'lar
 
-`hooks/hooks.json`, oturum başında Claude'un bağlamına Sirius'un kendi kurallarının kısa, düz metin bir hatırlatmasını basan bir `SessionStart` hook'u (`scripts/session-start.js`) kaydeder — **`CLAUDE.md`'ne asla dokunmaz**. Bu varsayılan, sıfır-riskli yoldur; açık, opt-in alternatif (`CLAUDE.md`'nin kendisini düzenlemek) yukarıda anlatılan Doc Mapper script'idir.
+`hooks/hooks.json` iki hook kaydeder:
+
+- **`SessionStart`** (`scripts/session-start.js`) oturum başında Claude'un bağlamına Sirius'un kendi kurallarının kısa, düz metin bir hatırlatmasını basar — **`CLAUDE.md`'ne asla dokunmaz**. Bu varsayılan, sıfır-riskli yoldur; açık, opt-in alternatif (`CLAUDE.md`'nin kendisini düzenlemek) yukarıda anlatılan Doc Mapper script'idir.
+- **`PreToolUse`** (`scripts/pre-tool-guard.js`, sadece `Bash` aracı için) genel bir güvenlik tarayıcısı değil, dar kapsamlı bir tuzak teli. Shell komutunu tam olarak 4 yıkıcı/geri dönüşü zor desene karşı kontrol eder: dosya sistemi kökünü, ev dizinini veya çalışma dizinindeki her şeyi silme (`rm -rf /`, `~`, `*`, ya da çıplak bir Windows sürücü kökünde `rmdir /s /q`); `main`/`master`'a dokunan bir force-push veya `git reset --hard`; yıkıcı SQL (`DROP DATABASE`/`TABLE`, `TRUNCATE TABLE`, veya `WHERE`'siz bir `DELETE FROM`); ve bir `.env` dosyasını veya `~/.ssh` özel anahtarını `curl`/`wget` ile bir URL'ye gönderme. Eşleşme olursa `permissionDecision: "ask"` döner (Claude Code'un güncel `PreToolUse` hook sözleşmesi) — tek satırlık bir gerekçeyle, sert bir yasaklama değil, bir onay sorusu. Geri kalan her şey — `rm -rf node_modules`/`dist`/`build`/`.next`/`tmp`, `git push origin feature`, `WHERE` koşullu bir `DELETE FROM` dahil rutin temizlik — sessizce, sıfır ek sürtünmeyle geçer. Eşleştirme mantığı (`checkCommand`) saf, dışa aktarılan bir fonksiyondur ve `tests/guard.test.js` ile test edilir (hem rutin false-positive komutlar hem 4 yıkıcı desen). Kasıtlı olarak ham komut dizesine karşı regex tabanlıdır, gerçek bir shell ayrıştırıcısı değildir — komut ikamesi, değişken dolaylaması veya bir payload'ı kodlamak bunu atlatabilir. Bu, sıradan/kazara durum için bir tuzak telidir, bir sandbox değil.
 
 ---
 
 ## Kanıtlanmış (sadece yazılmadı, gerçekten çalıştırıldı)
 
-- **10/10 test geçiyor**, gerçek `node --test` çıktısı, iddia edilen bir rakam değil — kendin görmek için `npm test` çalıştır. 5 test router'ı kapsıyor (katman sıralaması, 429 tespiti, gövde-alt-dize tespiti, zaman-aşımı-vs-kota ayrımı, kaskad fallback'i); 5 tanesi doc-mapper'ın glob eşleştiricisini ve işaretli-blok güvenliğini kapsıyor (dosya yoksa reddetme ve ikinci çalıştırmanın elle yazılmış içeriği koruması durumları dahil).
+- **57/57 test geçiyor**, gerçek `node --test` çıktısı, iddia edilen bir rakam değil — kendin görmek için `npm test` çalıştır. 31 test router'ı kapsıyor (katman/görev-türü sıralaması, 429/gövde-alt-dize/zaman-aşımı kota tespiti, kaskad fallback'i, cooldown reset, `system`/`max_tokens` kablolaması, `list_providers`'ın anahtar sızdırmadığı kontrolü, `validate_review`'ın karar ayrıştırması + kapsam-ihlali tespiti + eksik `DECISION` durumunda fail-closed davranışı, `second_opinion`'ın exclude-provider + validate_review kompozisyonu); 11 tanesi `PreToolUse` guard'ı kapsıyor (`checkCommand` — 4 yıkıcı desen artı onu tetiklememesi gereken rutin komutlar); 10 tanesi tasarruf defterini kapsıyor (`estimateSavingsUsd`'ın ücretsiz/ücretli/baseline matematiği, çağrılar arası birikim, `get_savings_report`'un yüzde ve boş-durum çıktısı); 5 tanesi doc-mapper'ın glob eşleştiricisini ve işaretli-blok güvenliğini kapsıyor (dosya yoksa reddetme ve ikinci çalıştırmanın elle yazılmış içeriği koruması durumları dahil).
 - **Gerçek bir hata test takımı tarafından yakalanıp merge'den önce düzeltildi:** doc-mapper'ın glob eşleştiricisi joker karakter içermeyen bir deseni yanlış ele alıyordu — sadece önek eşleşmesi gerekirken hem önek HEM sonek eşleşmesi istiyordu. Bu hatayı yakalayan test hâlâ takımda duruyor.
 - **Ölçülmüş token yükü:** `claude plugin details sirius@sirius-marketplace`, her oturuma (4 skill + 4 agent toplamı) ~1.372 token eklendiğini raporluyor, bileşen başına çağırma maliyetleri kabaca 480–2.400 token arasında değişiyor. Bu, endüstri geneli bir iddia değil, tam olarak bu eklentinin çalıştırılmasından gelen gerçek bir ölçüm.
 - **Uçtan uca test edilmiş tam kurulum döngüsü:** `claude plugin marketplace add` → `claude plugin install` → `claude plugin details` hepsi sıfır hatayla temiz çalıştı. 4/4 skill tanındı (`doc-mapper`, `orkestra`, `orkestra-doctor`, `ui-design`), 4/4 agent tanındı (`architect`, `bulk-analyzer`, `researcher`, `reviewer`), 1/1 hook tanındı, MCP server bağlandı (ayrıca `claude mcp list` ile doğrulandı).
 
 ## Dürüst sınırlamalar
 
+- `validate_review` sadece orkestrasyonu yürüten model onu çağırmaya karar verdiğinde çalışır — bugün bu çağrıyı her reviewer turunda zorunlu kılan otomatik bir araya girici yok. Zorlamanın kendisi (ayrıştırma ve `INVALID_REVIEW_DECISION`/`scopeViolation` mantığı) gerçek ve test edilmiş, ama çağrılması hâlâ tavsiye niteliğinde, zorunlu değil.
+- `pre-tool-guard.js`'in 4 deseni, ham Bash komut dizesine karşı düzenli ifadelerle eşleşir, gerçek bir shell ayrıştırıcısı değildir. Kasıtlı olarak gizlenmiş bir komut (değişken dolaylaması, base64 kodlu payload, alışılmadık tırnaklama) bunu atlatabilir. Sıradan/kazara durumu yakalamak için kurulmuştur, kararlı bir saldırgana direnmek için değil.
+- `get_savings_report`'un USD rakamları `scripts/lib/savings-ledger.js` içinde sabit kodlanmış, kaba bir sağlayıcı-bazlı USD/1M-token tablosundan geliyor, canlı bir fiyatlandırma API'sinden değil — gerçek sağlayıcı fiyatları zamanla değişir, bu tablo ondan sapacaktır. Rakamı "büyüklük mertebesi" olarak gör, fatura olarak değil.
+- `second_opinion`'ın `exclude_provider`'ı `config/providers.default.json`'daki bir sağlayıcı id'sine (ör. `"anthropic"`) karşı tek, tam dize eşleşmesidir — sağlayıcı ailelerini veya takma adları anlamaz, yani bir yazım hatası veya yeniden adlandırılmış bir sağlayıcı id'si sessizce hiçbir şeyi hariç tutmamaya döner (sadece hiç eşleşmez, yani hiçbir şey filtrelenmez).
 - `claude plugin details`, token-maliyet dökümünde MCP server'ı gerçekten bağlı olmasına rağmen (`claude mcp list` ile doğrulandı) `MCP servers (0)` olarak raporluyor — bu, maliyet raporunun MCP server'ları farklı bir kovada (bağlam-token yükü değil, ayrı bir süreç olarak) saydığı gibi görünüyor, ama gerçekten böyle olup olmadığını teyit etmek için Claude Code'un iç yapısına inmedik.
 - `orkestra` skill'inin 11 aşamalı pipeline'ı, tek bir production kod tabanında kanıtlanmış bir protokolün genelleştirilmiş hali. `orkestra:` öneki ile taze bir Claude Code oturumunda uçtan uca henüz canlı olarak tetiklenmedi — bu, gerçek bir şey için güvenmeden önce doğrulanması gereken bir sonraki adım.
 - macOS veya Linux'ta hiç kurulum çalıştırılmadı. Yukarıdakilerin hepsi Windows'ta doğrulandı.
+- **npm paketi henüz yayınlanmadı.** İlk plan `sirius-mcp` idi, ama bu isim zaten gerçek, alakasız bir pakete aitmiş — başka birinin projesiyle isim paylaşmanın karışıklığına değmez. Router artık `aisentinel` olarak paketleniyor (`package.json`, `"bin": {"aisentinel": "./mcp/router-server.js"}`), registry'de müsait olduğu doğrulandı, ama `npm publish` henüz çalıştırılmadı (bu makinede npm oturumu açık değil). Yayınlanana kadar aşağıdaki `npx -y aisentinel` komutu 404 verir — bunun yerine `git clone` + doğrudan yol yöntemini kullanın; paket yayınlanınca aşağıdaki komutlar başka hiçbir değişiklik gerekmeden aynen çalışmaya başlar.
+
+## 1 satırlık MCP kurulumu (herhangi bir MCP istemcisi, Claude Code eklenti kurulumu gerekmez)
+
+Router (`route_call`, `list_providers`, `reset_cooldowns`, `validate_review`, `second_opinion`, `get_savings_report`) bağımsız bir npm paketi olarak da geliyor, `aisentinel`, `npx` ile çalıştırılmak üzere tasarlandı — klonlama yok, eklenti kurulumu yok. Sirius'un geri kalanı (`orkestra` gate'li iş akışı skill'i, 4 agent, `PreToolUse` guard'ı) aşağıdaki Claude Code eklenti kurulumuna özgüdür; bu bölüm sadece router içindir.
+
+**⚠️ Henüz npm'de yayınlanmadı** (bkz. [Dürüst sınırlamalar](#dürüst-sınırlamalar)) — aşağıdaki komutlar kalıcı, nihai kurulum şeklidir ve `aisentinel` registry'de yayınlanınca olduğu gibi çalışır. O zamana kadar şunu kullanın:
+```bash
+git clone https://github.com/Siyah44/sirius.git
+cd sirius && npm install
+# sonra herhangi bir istemcide "npx -y aisentinel" yerine tam yolu gosterin:
+#   command: "node", args: ["<mutlak-yol>/sirius/mcp/router-server.js"]
+```
+
+**Claude Code:**
+```bash
+claude mcp add sirius -- npx -y aisentinel
+```
+
+**Cursor** (`.cursor/mcp.json`, proje seviyesi, veya global için `~/.cursor/mcp.json`):
+```json
+{
+  "mcpServers": {
+    "sirius": {
+      "command": "npx",
+      "args": ["-y", "aisentinel"]
+    }
+  }
+}
+```
+
+**Codex CLI** (`~/.codex/config.toml`):
+```toml
+[mcp_servers.sirius]
+command = "npx"
+args = ["-y", "aisentinel"]
+```
+ya da eşdeğer olarak: `codex mcp add sirius -- npx -y aisentinel`.
+
+**Windsurf** (`~/.codeium/windsurf/mcp_config.json`, yukarıdaki Cursor ile AYNI `mcpServers` şekli):
+```json
+{
+  "mcpServers": {
+    "sirius": {
+      "command": "npx",
+      "args": ["-y", "aisentinel"]
+    }
+  }
+}
+```
+
+**Antigravity** (`mcp_config.json`, `agy mcp add` ile ya da elle — şema Antigravity CLI'nin kendi dokümantasyonuna karşı Context7 ile doğrulandı):
+```bash
+agy mcp add sirius -- npx -y aisentinel
+```
+ya da elle (`command` doğrudan bir `npx`-tarzı başlatıcı dizesi kabul eder):
+```json
+{
+  "mcpServers": {
+    "sirius": {
+      "command": "npx -y aisentinel"
+    }
+  }
+}
+```
+
+API anahtarları ortam değişkenlerinden okunur (`GROQ_API_KEY`, `NVIDIA_API_KEY`, `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) — hangilerin varsa istemciyi başlatmadan önce shell/istemci ortamında ayarla; aşağıdaki eklenti kurulumuyla aynı şekilde hepsi opsiyoneldir.
 
 ## Kurulum — adım adım
 

@@ -1,5 +1,5 @@
 {
-  "description": "Sirius'un kendi calisma kurallarini (orkestra protokolu + token verimliligi ilkesi) her oturum basinda kisaca hatirlatir. CLAUDE.md'ye HIC DOKUNMAZ -- varsayilan, guvenli yol.",
+  "description": "Sirius'un kendi calisma kurallarini (orkestra protokolu + token verimliligi ilkesi) her oturum basinda kisaca hatirlatir. CLAUDE.md'ye HIC DOKUNMAZ -- varsayilan, guvenli yol. Ayrica SADECE Bash araci icin, yalniz gercekten yikici/geri donusu zor komutlarda (rm -rf /, force-push main/master, yikici SQL, .env/ssh anahtari sizdirma) kullaniciya tek satirlik gerekceli onay sorusu ('ask') cikaran dar kapsamli bir PreToolUse guard'i var -- esleşmeyen her komut sessizce/surtunmesiz gecer.",
   "hooks": {
     "SessionStart": [
       {
@@ -7,6 +7,17 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/session-start.js\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-guard.js\""
           }
         ]
       }
