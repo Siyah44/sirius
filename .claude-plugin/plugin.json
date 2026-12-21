@@ -1,7 +1,7 @@
 {
   "name": "sirius",
   "displayName": "Sirius",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Multi-provider LLM router (free-first cost cascade), gated plan-review-implement-test AI workflow, dependency drift detection, and safe auto-generated project docs for Claude Code.",
   "license": "MIT",
   "keywords": [

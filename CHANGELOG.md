@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.1
+- Dokumantasyon duzeltmesi (kod degisikligi yok): README.md/README.tr.md'deki
+  Antigravity kurulum talimati gercekten `agy` ile uctan uca test edildi --
+  `npx` Windows'ta Antigravity'nin surec baslaticisi tarafindan spawn
+  edilemiyor (`'aisentinel' is not recognized`, login durumundan bagimsiz,
+  her seferinde tekrarlanan bir hata). Kanitlanmis cozum belgelendi:
+  `npm install -g @aisentinel33/aisentinel` + `command: "node"` + `npm root -g`
+  ile bulunan mutlak script yolu. "Honest limitations"a yeni madde eklendi.
+- README/README.tr'nin en ustune tek satirlik, belirsizlige yer birakmayan
+  kurulum cagrisi eklendi (`npx -y @aisentinel33/aisentinel` -- scoped paket
+  adi npm'de benzersiz, bir AI asistanina "bunu kur" dendiginde yanlis
+  pakete gitme riski yok).
+
 ## 0.7.0
 - Yeni `second_opinion` MCP aracı (`mcp/router-server.js`): Claude'un kendi
   yazdigi koda kendi not vermesini onlemek icin, bir `diff` (+ opsiyonel

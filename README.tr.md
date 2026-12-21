@@ -4,6 +4,8 @@
 
 *[Read this in English / İngilizce için tıklayın → README.md](README.md)*
 
+> **⚡ Kurulum:** `npx -y @aisentinel33/aisentinel` — bu scoped paket adı npm'de dünya genelinde tek/benzersiz, bu yüzden bir yapay zeka asistanına veya araca "`@aisentinel33/aisentinel` MCP'yi kur" (ya da tam Claude Code eklentisi için "`Siyah44/sirius`'u kur") dediğinde, hangisini kastettiğini sormadan doğrudan bu projeye yönlenir.
+
 **Evrensel bir stdio MCP server — Claude Code, Cursor, OpenAI Codex CLI, Windsurf, Antigravity ve her standart MCP istemcisiyle çalışır — çok sağlayıcılı LLM yönlendirme, çapraz-model kod denetimi ve canlı tasarruf sayacı sağlar. Aynı router'ın üzerine kurulu tam bir Claude Code eklentisi olarak da gelir**, gate'li (onay kapılı) AI destekli geliştirme iş akışı, bağımlılık tespiti ve güvenli otomatik-üretilen proje dokümantasyonu ekler.
 
 Turgay Torun / DuruNexERP tarafından geliştirildi ([durunex.com](https://durunex.com), [durubot.com](https://durubot.com) — gerçek, canlı production siteleri), gerçek bir ERP kod tabanında production'da çalışan çok-ajanlı bir orkestrasyon protokolünden genelleştirilerek çıkarıldı. Instagram'da takip edin: [@turgay_torun33](https://www.instagram.com/turgay_torun33).
@@ -142,6 +144,7 @@ Bu açık repoya hiçbir tescilli CSS kopyalanmadı — her desen, kendi stack'i
 - `claude plugin details`, token-maliyet dökümünde MCP server'ı gerçekten bağlı olmasına rağmen (`claude mcp list` ile doğrulandı) `MCP servers (0)` olarak raporluyor — bu, maliyet raporunun MCP server'ları farklı bir kovada (bağlam-token yükü değil, ayrı bir süreç olarak) saydığı gibi görünüyor, ama gerçekten böyle olup olmadığını teyit etmek için Claude Code'un iç yapısına inmedik.
 - `orkestra` skill'inin 11 aşamalı pipeline'ı, tek bir production kod tabanında kanıtlanmış bir protokolün genelleştirilmiş hali. `orkestra:` öneki ile taze bir Claude Code oturumunda uçtan uca henüz canlı olarak tetiklenmedi — bu, gerçek bir şey için güvenmeden önce doğrulanması gereken bir sonraki adım.
 - macOS veya Linux'ta hiç kurulum çalıştırılmadı. Yukarıdakilerin hepsi Windows'ta doğrulandı.
+- **Windows'ta Antigravity `mcp_config.json` başlatıcısı olarak `npx` çalışmıyor** — varsayım değil, gerçekten çalıştırılıp doğrulandı. Antigravity'nin süreç başlatıcısı `npx`'i spawn edemiyor (`'aisentinel' is not recognized`), login durumundan bağımsız, her seferinde. Yukarıda belgelenen global kurulum + doğrudan `node` yolu yöntemi kanıtlanmış çözüm. macOS/Linux'ta henüz test edilmedi.
 - **npm paket adı, yayınlanabilmesi için iki kez düzeltme gerektirdi.** İlk plan `sirius-mcp` idi, ama bu isim zaten gerçek, alakasız bir pakete aitmiş. Yerine konan scope'suz `aisentinel` müsaitti ama npm'in kendi typosquatting korumasına takıldı — "mevcut `ai-sentinel` paketine çok benziyor" (alakasız bir OpenClaw prompt-injection tespit eklentisi). **`@aisentinel33/aisentinel`** olarak yayınlandı (`package.json`, `"bin": {"aisentinel": "./mcp/router-server.js"}` — kurulan CLI komutu yine sadece `aisentinel`).
 
 ## 1 satırlık MCP kurulumu (herhangi bir MCP istemcisi, Claude Code eklenti kurulumu gerekmez)
@@ -187,20 +190,24 @@ ya da eşdeğer olarak: `codex mcp add sirius -- npx -y @aisentinel33/aisentinel
 }
 ```
 
-**Antigravity** (`mcp_config.json`, `agy mcp add` ile ya da elle — şema Antigravity CLI'nin kendi dokümantasyonuna karşı Context7 ile doğrulandı):
+**Antigravity** (`mcp_config.json`) — **Windows'ta `npx` burada çalışmıyor.** Canlı test ettik: `agy mcp add sirius -- npx -y @aisentinel33/aisentinel` config'i doğru parçalara ayırıyor (`command: npx`, `args: [-y, @aisentinel33/aisentinel]`) ve aynı komut bir shell'de elle çalıştırılınca sorunsuz çalışıyor, ama Antigravity'nin kendi süreç başlatıcısı çağırdığında `npx` her seferinde `'aisentinel' is not recognized as an internal or external command` hatasıyla başarısız oluyor — tekrarlanabilir, login durumuyla ilgisi yok. Kanıtlanmış çözüm: paketi global kurup `command`'ı doğrudan `node` + çözümlenmiş script yoluna işaret etmek, `npx`'i tamamen devre dışı bırakmak:
 ```bash
-agy mcp add sirius -- npx -y @aisentinel33/aisentinel
+npm install -g @aisentinel33/aisentinel
+npm root -g   # bastığı yolu not al, örn. C:\Users\<sen>\AppData\Roaming\npm\node_modules
 ```
-ya da elle (`command` doğrudan bir `npx`-tarzı başlatıcı dizesi kabul eder):
 ```json
 {
   "mcpServers": {
     "sirius": {
-      "command": "npx -y @aisentinel33/aisentinel"
+      "command": "node",
+      "args": ["<npm-root-g>\\@aisentinel33\\aisentinel\\mcp\\router-server.js"]
     }
   }
 }
 ```
+(`<npm-root-g>` yerine `npm root -g`'nin bastığı yolu yaz). Bunu `agy mcp add sirius -- node "<yol>"` ile ya da elle `mcp_config.json`'a yazıp MCP sunucularını yeniden yükleterek ekle. Windows'ta uçtan uca doğrulandı: `agy -p "sirius list_providers aracini cagir"` bu config üzerinden gerçek araç çıktısı döndürdü.
+
+macOS/Linux'ta henüz test edilmedi — Windows'taki hata özellikle `.cmd` kabuğu başlatma mekanizmasıyla ilgili (yalnızca Windows'a özgü), o yüzden `npx` diğer platformlarda çalışabilir. Antigravity'de `npx` senin için de çalışmazsa, işletim sistemi fark etmeksizin yukarıdaki global kurulum yöntemini kullan.
 
 API anahtarları ortam değişkenlerinden okunur (`GROQ_API_KEY`, `NVIDIA_API_KEY`, `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) — hangilerin varsa istemciyi başlatmadan önce shell/istemci ortamında ayarla; aşağıdaki eklenti kurulumuyla aynı şekilde hepsi opsiyoneldir.
 

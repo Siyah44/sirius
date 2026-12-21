@@ -6,6 +6,8 @@
 
 *[Türkçe için tıklayın / Read this in Turkish → README.tr.md](README.tr.md)*
 
+> **⚡ Install:** `npx -y @aisentinel33/aisentinel` — this exact scoped package name is globally unique on npm, so any AI assistant or tool asked to "install the `@aisentinel33/aisentinel` MCP" (or "install `Siyah44/sirius`" for the full Claude Code plugin) resolves to this project with no ambiguity.
+
 **A universal stdio MCP server — works with Claude Code, Cursor, OpenAI Codex CLI, Windsurf, Antigravity, and any standard MCP client — for multi-provider LLM routing, cross-model code review, and a live savings counter. Also ships as a full Claude Code plugin** adding a gated AI-driven development workflow, dependency detection, and safe auto-generated project documentation on top of the same router.
 
 Built by Turgay Torun / DuruNexERP ([durunex.com](https://durunex.com), [durubot.com](https://durubot.com) — real, live production sites), extracted from a multi-agent orchestration protocol that has been running in production on a real ERP codebase. Follow [@turgay_torun33](https://www.instagram.com/turgay_torun33) on Instagram.
@@ -146,6 +148,7 @@ No proprietary CSS was copied into this public repo — every pattern is describ
 - `claude plugin details` reports `MCP servers (0)` in its token-cost breakdown even though the MCP server is actually connected (confirmed via `claude mcp list`) — this looks like the cost report counts MCP servers in a different bucket (a separate process, not a context-token load), but we haven't dug into Claude Code's internals to confirm that's actually what's happening.
 - The `orkestra` skill's 11-stage pipeline is a generalization of a protocol proven in one production codebase. It has not yet been triggered live, end to end, inside a fresh Claude Code session via the `orkestra:` prefix — that's the next thing to verify before leaning on it for anything real.
 - No install has been run on macOS or Linux. Everything above was verified on Windows.
+- **`npx` does not work as the Antigravity `mcp_config.json` launcher on Windows** — confirmed by actually running it, not assumed. Antigravity's process launcher fails to spawn `npx` (`'aisentinel' is not recognized`) every time, independent of login state; the global-install + direct `node` path method documented above is the proven workaround. Not yet tested on macOS/Linux.
 - **The npm package name took two corrections before it could publish.** The original plan was `sirius-mcp`, but that name turned out to already belong to a real, unrelated package. The replacement, unscoped `aisentinel`, was available but npm's own anti-typosquatting check rejected the publish — it's "too similar to existing package `ai-sentinel`" (an unrelated OpenClaw prompt-injection-detection plugin). It's published as the scoped **`@aisentinel33/aisentinel`** (`package.json`, `"bin": {"aisentinel": "./mcp/router-server.js"}` — the installed CLI command is still just `aisentinel`).
 
 ## 1-line MCP setup (any MCP client, no Claude Code plugin install needed)
@@ -191,20 +194,24 @@ or equivalently: `codex mcp add sirius -- npx -y @aisentinel33/aisentinel`.
 }
 ```
 
-**Antigravity** (`mcp_config.json`, managed via `agy mcp add` or by hand — schema confirmed against the Antigravity CLI's own docs via Context7):
+**Antigravity** (`mcp_config.json`) — **on Windows, `npx` does not work here.** We tested it live: `agy mcp add sirius -- npx -y @aisentinel33/aisentinel` stores a correctly-split config (`command: npx`, `args: [-y, @aisentinel33/aisentinel]`), and running the identical command directly in a shell works fine, but when Antigravity's own process launcher spawns it, `npx` fails with `'aisentinel' is not recognized as an internal or external command` every time — reproducible, unrelated to login state. The proven fix is to install the package globally and point `command` straight at `node` plus the resolved script path, skipping `npx` entirely:
 ```bash
-agy mcp add sirius -- npx -y @aisentinel33/aisentinel
+npm install -g @aisentinel33/aisentinel
+npm root -g   # note the path it prints, e.g. C:\Users\<you>\AppData\Roaming\npm\node_modules
 ```
-or by hand (`command` accepts an `npx`-style launcher string directly):
 ```json
 {
   "mcpServers": {
     "sirius": {
-      "command": "npx -y @aisentinel33/aisentinel"
+      "command": "node",
+      "args": ["<npm-root-g>\\@aisentinel33\\aisentinel\\mcp\\router-server.js"]
     }
   }
 }
 ```
+(replace `<npm-root-g>` with the path `npm root -g` printed). Add/edit this via `agy mcp add sirius -- node "<path>"` or by hand in `mcp_config.json`, then reload MCP servers. Confirmed working end to end on Windows: `agy -p "call the sirius list_providers tool"` returned real tool output through this exact config.
+
+On macOS/Linux this hasn't been tested yet — `npx` may work fine there since the Windows failure is specifically about `.cmd` shim spawning, a Windows-only mechanism. If `npx` fails for you on Antigravity, use the global-install method above regardless of OS.
 
 API keys are read from environment variables (`GROQ_API_KEY`, `NVIDIA_API_KEY`, `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) — set whichever ones you have in your shell/client environment before launching; all five are optional, same as the plugin install below.
 

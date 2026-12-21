@@ -344,7 +344,7 @@ export function buildSecondOpinionPrompt(diff, plan, riskLevel) {
 
 function createServer() {
     const server = new McpServer(
-        { name: 'sirius-router', version: '0.7.0' },
+        { name: 'sirius-router', version: '0.7.1' },
         {
             instructions:
                 'Sirius router: routes LLM prompts across five providers in a free-tier-first cost cascade ' +
