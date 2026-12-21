@@ -403,11 +403,20 @@ aisentinel@0.7.0` çıktısıyla GERÇEKTEN yayınlandı** — ama `npm view` h�
 404 veriyor (npm'in kendi "may take a few minutes" yayılma gecikmesi,
 henüz tam propagate olmadı, takip edilecek).
 
-**AÇIK MADDE:** `npm view @aisentinel33/aisentinel` 200 dönünce
-`npx -y @aisentinel33/aisentinel` ile gerçek bir kurulum testi yapılacak,
-README'lerdeki "henüz doğrulanmadı" notu kaldırılacak. Glama admin'de
-Sync/Rebuild kullanıcı tarafından tetiklenmesi bekleniyor (benim erişimim
-yok) — v0.7.0'daki 6 aracı indekslemesi için gerekli.
+**✅ KAPANDI (2026-12-21, commit `0d3325e`):** `npm view
+@aisentinel33/aisentinel version` → `0.7.0` (registry'de canlı).
+`npx -y @aisentinel33/aisentinel` gerçekten çalıştırıldı — paket indi,
+server başladı, stdio `initialize`/`tools/list` round-trip'i 6 aracın
+tamamını (`route_call`, `list_providers`, `reset_cooldowns`,
+`validate_review`, `second_opinion`, `get_savings_report`) doğru şema/
+açıklamayla döndürdü. README.md/README.tr.md/llms.txt/RELEASE_NOTES
+taslağındaki "henüz yayınlanmadı" notları kaldırılıp doğrulanmış duruma
+çevrildi.
+
+**AÇIK MADDE (hâlâ bekliyor):** Glama admin'de Sync/Rebuild kullanıcı
+tarafından tetiklenmesi gerekiyor (benim erişimim yok) — v0.7.0'daki 6
+aracı indekslemesi için. `hesreallyhim/awesome-claude-code`'a başvuru da
+hâlâ 2026-12-31 bekliyor (aşağıdaki madde).
 
 ### AÇIK MADDE — 14 GÜN SONRASI HATIRLATICI
 - **Tarih: 2026-12-31 veya sonrası.** Kullanıcıya hatırlat: repo artık
