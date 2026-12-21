@@ -23,7 +23,7 @@ If you're deciding whether to install this: every claim below is backed by a rea
 
 ## What it actually does
 
-- **Free-to-paid LLM routing** (`sirius-router`): falls through Groq → NVIDIA NIM → DeepSeek → OpenAI → Claude in order (or a task-aware order via `task_type`), temporarily skipping a provider on a `429`/quota signal instead of giving up — now also installable standalone via `npx aisentinel` in any MCP client, not just Claude Code.
+- **Free-to-paid LLM routing** (`sirius-router`): falls through Groq → NVIDIA NIM → DeepSeek → OpenAI → Claude in order (or a task-aware order via `task_type`), temporarily skipping a provider on a `429`/quota signal instead of giving up — now also installable standalone via `npx @aisentinel33/aisentinel` in any MCP client, not just Claude Code.
 - **Cross-model code review** (`second_opinion`): reviews a diff with a provider other than the one that wrote the code, so Claude never grades its own work; **live savings counter** (`get_savings_report`): tracks how often a free/cheap provider was used instead of Claude and estimates the USD saved.
 - **Gated development pipeline** (`orkestra`): plan → independent read-only review → baseline-vs-new test separation → diff check → mandatory human approval, with which gates are required scaled to risk level (LOW–CRITICAL). The reviewer's CRITICAL/HIGH-forces-REJECT rule and plan-scope check are enforced in code (`validate_review` MCP tool), and a narrow `PreToolUse` hook asks for confirmation on 4 destructive command patterns (filesystem-root deletion, force-push to main/master, destructive SQL, secret exfiltration) before they run.
 - **Safe module mapping** (`doc-mapper`): generates per-module `STATE_*.md` files from git history; never touches hand-written notes outside its marker block.
@@ -146,7 +146,7 @@ No proprietary CSS was copied into this public repo — every pattern is describ
 - `claude plugin details` reports `MCP servers (0)` in its token-cost breakdown even though the MCP server is actually connected (confirmed via `claude mcp list`) — this looks like the cost report counts MCP servers in a different bucket (a separate process, not a context-token load), but we haven't dug into Claude Code's internals to confirm that's actually what's happening.
 - The `orkestra` skill's 11-stage pipeline is a generalization of a protocol proven in one production codebase. It has not yet been triggered live, end to end, inside a fresh Claude Code session via the `orkestra:` prefix — that's the next thing to verify before leaning on it for anything real.
 - No install has been run on macOS or Linux. Everything above was verified on Windows.
-- **The npm package is not published yet.** The original plan was `sirius-mcp`, but that name turned out to already belong to a real, unrelated package — not worth the confusion of sharing a name with someone else's project. The router is now packaged as `aisentinel` (`package.json`, `"bin": {"aisentinel": "./mcp/router-server.js"}`), confirmed available on the registry, but `npm publish` has not run yet (no npm account is logged in on the machine this was built on). Until it's published, `npx -y aisentinel` below will 404 — use the `git clone` + direct path method instead; the commands below will start working exactly as written once the package is live, no other change needed.
+- **The npm package name took two corrections.** The original plan was `sirius-mcp`, but that name turned out to already belong to a real, unrelated package. The replacement, unscoped `aisentinel`, was available but npm's own anti-typosquatting check rejected the publish — it's "too similar to existing package `ai-sentinel`" (an unrelated OpenClaw prompt-injection-detection plugin). It now publishes as the scoped **`@aisentinel33/aisentinel`** (`package.json`, `"bin": {"aisentinel": "./mcp/router-server.js"}` — the installed CLI command is still just `aisentinel`). Until `npm publish` has actually succeeded, `npx -y @aisentinel33/aisentinel` below may 404 — use the `git clone` + direct path method instead; the commands below work exactly as written once the package is live, no other change needed.
 
 ## 1-line MCP setup (any MCP client, no Claude Code plugin install needed)
 
@@ -156,13 +156,13 @@ The router (`route_call`, `list_providers`, `reset_cooldowns`, `validate_review`
 ```bash
 git clone https://github.com/Siyah44/sirius.git
 cd sirius && npm install
-# then point any client below at the full path instead of "npx -y aisentinel":
+# then point any client below at the full path instead of "npx -y @aisentinel33/aisentinel":
 #   command: "node", args: ["<absolute-path-to>/sirius/mcp/router-server.js"]
 ```
 
 **Claude Code:**
 ```bash
-claude mcp add sirius -- npx -y aisentinel
+claude mcp add sirius -- npx -y @aisentinel33/aisentinel
 ```
 
 **Cursor** (`.cursor/mcp.json`, project-level, or `~/.cursor/mcp.json` for global):
@@ -171,7 +171,7 @@ claude mcp add sirius -- npx -y aisentinel
   "mcpServers": {
     "sirius": {
       "command": "npx",
-      "args": ["-y", "aisentinel"]
+      "args": ["-y", "@aisentinel33/aisentinel"]
     }
   }
 }
@@ -181,9 +181,9 @@ claude mcp add sirius -- npx -y aisentinel
 ```toml
 [mcp_servers.sirius]
 command = "npx"
-args = ["-y", "aisentinel"]
+args = ["-y", "@aisentinel33/aisentinel"]
 ```
-or equivalently: `codex mcp add sirius -- npx -y aisentinel`.
+or equivalently: `codex mcp add sirius -- npx -y @aisentinel33/aisentinel`.
 
 **Windsurf** (`~/.codeium/windsurf/mcp_config.json`, same `mcpServers` shape as Cursor above):
 ```json
@@ -191,7 +191,7 @@ or equivalently: `codex mcp add sirius -- npx -y aisentinel`.
   "mcpServers": {
     "sirius": {
       "command": "npx",
-      "args": ["-y", "aisentinel"]
+      "args": ["-y", "@aisentinel33/aisentinel"]
     }
   }
 }
@@ -199,14 +199,14 @@ or equivalently: `codex mcp add sirius -- npx -y aisentinel`.
 
 **Antigravity** (`mcp_config.json`, managed via `agy mcp add` or by hand — schema confirmed against the Antigravity CLI's own docs via Context7):
 ```bash
-agy mcp add sirius -- npx -y aisentinel
+agy mcp add sirius -- npx -y @aisentinel33/aisentinel
 ```
 or by hand (`command` accepts an `npx`-style launcher string directly):
 ```json
 {
   "mcpServers": {
     "sirius": {
-      "command": "npx -y aisentinel"
+      "command": "npx -y @aisentinel33/aisentinel"
     }
   }
 }

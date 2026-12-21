@@ -21,7 +21,7 @@ Kurup kurmayacağına karar vermeye çalışıyorsan: aşağıdaki her iddia ger
 
 ## Ne işe yarar
 
-- **Ücretsizden ücretliye LLM yönlendirme** (`sirius-router`): Groq → NVIDIA NIM → DeepSeek → OpenAI → Claude sırasıyla dener (ya da `task_type` ile göreve göre bir sıra), `429`/kota sinyalinde pes etmek yerine geçici olarak o sağlayıcıyı atlar — artık sadece Claude Code içinde değil, `npx aisentinel` ile herhangi bir MCP istemcisinde de bağımsız kurulabiliyor.
+- **Ücretsizden ücretliye LLM yönlendirme** (`sirius-router`): Groq → NVIDIA NIM → DeepSeek → OpenAI → Claude sırasıyla dener (ya da `task_type` ile göreve göre bir sıra), `429`/kota sinyalinde pes etmek yerine geçici olarak o sağlayıcıyı atlar — artık sadece Claude Code içinde değil, `npx @aisentinel33/aisentinel` ile herhangi bir MCP istemcisinde de bağımsız kurulabiliyor.
 - **Çapraz-model kod denetimi** (`second_opinion`): diff'i kodu yazanın DIŞINDA bir sağlayıcıya gönderir, Claude kendi işine kendi not vermez; **canlı tasarruf sayacı** (`get_savings_report`): ücretsiz/ucuz bir sağlayıcının Claude yerine ne sıklıkla kullanıldığını izler ve tahmini USD tasarrufunu hesaplar.
 - **Gate'li geliştirme süreci** (`orkestra`): plan → bağımsız salt-okuma review → baseline-vs-yeni test ayrımı → diff kontrolü → zorunlu insan onayı; hangi gate'lerin zorunlu olduğu risk seviyesine (LOW–CRITICAL) göre ölçeklenir. Reviewer'ın CRITICAL/HIGH-zorunlu-REJECT kuralı ve plan-kapsam kontrolü artık kod seviyesinde zorlanıyor (`validate_review` MCP aracı), dar kapsamlı bir `PreToolUse` hook'u da 4 yıkıcı komut desenini (dosya sistemi kökünü silme, main/master'a force-push, yıkıcı SQL, gizli anahtar sızdırma) çalışmadan önce onay sorusuna çeviriyor.
 - **Güvenli modül haritalama** (`doc-mapper`): git geçmişinden modül başına `STATE_*.md` üretir; işaretli blok dışındaki elle yazılmış notlara asla dokunmaz.
@@ -142,7 +142,7 @@ Bu açık repoya hiçbir tescilli CSS kopyalanmadı — her desen, kendi stack'i
 - `claude plugin details`, token-maliyet dökümünde MCP server'ı gerçekten bağlı olmasına rağmen (`claude mcp list` ile doğrulandı) `MCP servers (0)` olarak raporluyor — bu, maliyet raporunun MCP server'ları farklı bir kovada (bağlam-token yükü değil, ayrı bir süreç olarak) saydığı gibi görünüyor, ama gerçekten böyle olup olmadığını teyit etmek için Claude Code'un iç yapısına inmedik.
 - `orkestra` skill'inin 11 aşamalı pipeline'ı, tek bir production kod tabanında kanıtlanmış bir protokolün genelleştirilmiş hali. `orkestra:` öneki ile taze bir Claude Code oturumunda uçtan uca henüz canlı olarak tetiklenmedi — bu, gerçek bir şey için güvenmeden önce doğrulanması gereken bir sonraki adım.
 - macOS veya Linux'ta hiç kurulum çalıştırılmadı. Yukarıdakilerin hepsi Windows'ta doğrulandı.
-- **npm paketi henüz yayınlanmadı.** İlk plan `sirius-mcp` idi, ama bu isim zaten gerçek, alakasız bir pakete aitmiş — başka birinin projesiyle isim paylaşmanın karışıklığına değmez. Router artık `aisentinel` olarak paketleniyor (`package.json`, `"bin": {"aisentinel": "./mcp/router-server.js"}`), registry'de müsait olduğu doğrulandı, ama `npm publish` henüz çalıştırılmadı (bu makinede npm oturumu açık değil). Yayınlanana kadar aşağıdaki `npx -y aisentinel` komutu 404 verir — bunun yerine `git clone` + doğrudan yol yöntemini kullanın; paket yayınlanınca aşağıdaki komutlar başka hiçbir değişiklik gerekmeden aynen çalışmaya başlar.
+- **npm paket adı iki kez düzeltme gerektirdi.** İlk plan `sirius-mcp` idi, ama bu isim zaten gerçek, alakasız bir pakete aitmiş. Yerine konan scope'suz `aisentinel` müsaitti ama npm'in kendi typosquatting korumasına takıldı — "mevcut `ai-sentinel` paketine çok benziyor" (alakasız bir OpenClaw prompt-injection tespit eklentisi). Şimdi scope'lu **`@aisentinel33/aisentinel`** olarak yayınlanıyor (`package.json`, `"bin": {"aisentinel": "./mcp/router-server.js"}` — kurulan CLI komutu yine sadece `aisentinel`). `npm publish` gerçekten başarılı olana kadar aşağıdaki `npx -y @aisentinel33/aisentinel` 404 verebilir — bunun yerine `git clone` + doğrudan yol yöntemini kullanın; paket yayınlanınca aşağıdaki komutlar başka hiçbir değişiklik gerekmeden aynen çalışır.
 
 ## 1 satırlık MCP kurulumu (herhangi bir MCP istemcisi, Claude Code eklenti kurulumu gerekmez)
 
@@ -152,13 +152,13 @@ Router (`route_call`, `list_providers`, `reset_cooldowns`, `validate_review`, `s
 ```bash
 git clone https://github.com/Siyah44/sirius.git
 cd sirius && npm install
-# sonra herhangi bir istemcide "npx -y aisentinel" yerine tam yolu gosterin:
+# sonra herhangi bir istemcide "npx -y @aisentinel33/aisentinel" yerine tam yolu gosterin:
 #   command: "node", args: ["<mutlak-yol>/sirius/mcp/router-server.js"]
 ```
 
 **Claude Code:**
 ```bash
-claude mcp add sirius -- npx -y aisentinel
+claude mcp add sirius -- npx -y @aisentinel33/aisentinel
 ```
 
 **Cursor** (`.cursor/mcp.json`, proje seviyesi, veya global için `~/.cursor/mcp.json`):
@@ -167,7 +167,7 @@ claude mcp add sirius -- npx -y aisentinel
   "mcpServers": {
     "sirius": {
       "command": "npx",
-      "args": ["-y", "aisentinel"]
+      "args": ["-y", "@aisentinel33/aisentinel"]
     }
   }
 }
@@ -177,9 +177,9 @@ claude mcp add sirius -- npx -y aisentinel
 ```toml
 [mcp_servers.sirius]
 command = "npx"
-args = ["-y", "aisentinel"]
+args = ["-y", "@aisentinel33/aisentinel"]
 ```
-ya da eşdeğer olarak: `codex mcp add sirius -- npx -y aisentinel`.
+ya da eşdeğer olarak: `codex mcp add sirius -- npx -y @aisentinel33/aisentinel`.
 
 **Windsurf** (`~/.codeium/windsurf/mcp_config.json`, yukarıdaki Cursor ile AYNI `mcpServers` şekli):
 ```json
@@ -187,7 +187,7 @@ ya da eşdeğer olarak: `codex mcp add sirius -- npx -y aisentinel`.
   "mcpServers": {
     "sirius": {
       "command": "npx",
-      "args": ["-y", "aisentinel"]
+      "args": ["-y", "@aisentinel33/aisentinel"]
     }
   }
 }
@@ -195,14 +195,14 @@ ya da eşdeğer olarak: `codex mcp add sirius -- npx -y aisentinel`.
 
 **Antigravity** (`mcp_config.json`, `agy mcp add` ile ya da elle — şema Antigravity CLI'nin kendi dokümantasyonuna karşı Context7 ile doğrulandı):
 ```bash
-agy mcp add sirius -- npx -y aisentinel
+agy mcp add sirius -- npx -y @aisentinel33/aisentinel
 ```
 ya da elle (`command` doğrudan bir `npx`-tarzı başlatıcı dizesi kabul eder):
 ```json
 {
   "mcpServers": {
     "sirius": {
-      "command": "npx -y aisentinel"
+      "command": "npx -y @aisentinel33/aisentinel"
     }
   }
 }

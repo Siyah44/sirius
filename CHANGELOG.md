@@ -42,11 +42,17 @@
   kimligi `.claude-plugin/plugin.json`'da hala ayri ve degismeden
   `"sirius"` kaldi, bu degisiklik onu ETKILEMEZ -- `aisentinel` sadece
   npm'e yayinlanan STANDALONE router paketinin adi.
-- **`npm publish` HENUZ CALISTIRILMADI** -- bu makinede npm oturumu acik
-  degil (`npm whoami` -> "need auth"). `aisentinel` adi registry'de
-  GERCEKTEN musait oldugu dogrulandi (`npm view aisentinel` -> 404) ama
-  paket yayinlanmadan `npx -y aisentinel` calismaz. README'ler bunu acikca
-  "henuz yayinlanmadi" olarak isaretliyor, `npx` calisiyor gibi YAZILMADI.
+- **`npm publish` ilk denemelerde calismadi, uc ayri gercek engel cikti:**
+  (1) hesapta npm oturumu yoktu (`npm whoami` -> need auth) -- `npm login`
+  ile cozuldu; (2) hesapta 2FA yoktu, npm publish icin zorunlu -- kullanici
+  hesabina 2FA ekleyip cozdu; (3) scope'suz `aisentinel` ismi `npm view`
+  ile GERCEKTEN musait cikmisti (404) ama `npm publish` sirasinda npm'in
+  kendi typosquatting korumasi bunu reddetti -- "mevcut `ai-sentinel`
+  paketine (alakasiz bir OpenClaw prompt-injection tespit eklentisi) cok
+  benziyor". Paket adi son olarak scope'lu **`@aisentinel33/aisentinel`**'e
+  cekildi (`publishConfig: {"access":"public"}` eklendi), kurulan CLI
+  komutu yine `aisentinel`. README'ler/llms.txt/CHANGELOG bu uc engelin
+  hepsini ve nihai ismi yansitacak sekilde guncellendi.
 - Evrensel MCP konumlandirmasi: README.md/README.tr.md'nin acilis cumlesi
   ve `llms.txt` artik "sadece Claude Code eklentisi" degil, "evrensel
   stdio MCP server (Claude Code, Cursor, Codex CLI, Windsurf, Antigravity,

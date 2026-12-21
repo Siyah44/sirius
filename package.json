@@ -1,9 +1,12 @@
 {
-  "name": "aisentinel",
+  "name": "@aisentinel33/aisentinel",
   "version": "0.7.0",
-  "description": "Universal stdio MCP server: free-first multi-provider LLM router, cross-model code review, and a live savings counter. Works with Claude Code, Cursor, Codex CLI, Windsurf, and Antigravity. Standalone npx package (`npx -y aisentinel`) and the engine behind the Sirius Claude Code plugin.",
+  "description": "Universal stdio MCP server: free-first multi-provider LLM router, cross-model code review, and a live savings counter. Works with Claude Code, Cursor, Codex CLI, Windsurf, and Antigravity. Standalone npx package (`npx -y @aisentinel33/aisentinel`) and the engine behind the Sirius Claude Code plugin.",
   "bin": {
-    "aisentinel": "./mcp/router-server.js"
+    "aisentinel": "mcp/router-server.js"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "repository": {
     "type": "git",
