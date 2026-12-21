@@ -356,6 +356,59 @@ Sürüm `0.4.2`'ye çıkarıldı, `CHANGELOG.md` güncellendi, 2 commit halinde
   **➜ 2026-12-31'den (14 gün sonra) ÖNCE başvurulmayacak, kullanıcı o
   tarihte formu kendisi dolduracak.**
 
+## v0.7.0 — second_opinion, task_type, get_savings_report, evrensel MCP, npm yayını (2026-12-19/21)
+
+**Kod (hepsi GitHub'da, commit `6fe2bbe`):**
+- `second_opinion` MCP aracı: diff'i `exclude_provider` (varsayılan `anthropic`)
+  dışındaki en uygun sağlayıcıya gönderip `validate_review` kapısından
+  geçiriyor. `validate_review`'da gerçek bulgu: ikinci model `DECISION:`
+  satırı hiç üretmezse eskiden sessizce `valid:true` dönüyordu — artık
+  fail-closed (`code:"MISSING_DECISION"`, `enforcedDecision:"REJECT"`).
+- `route_call`'a `task_type` (`bulk`/`code`/`review`/`architecture`,
+  varsayılan `bulk` = eski davranış, %100 geriye uyumlu).
+- `get_savings_report` + `scripts/lib/savings-ledger.js` — her başarılı
+  `route_call` VE `second_opinion` çağrısı (ikincisi ilk denemede unutulmuş,
+  sonra düzeltildi) yerel JSON deftere kaydediliyor, tahmini USD tasarrufu.
+- `PreToolUse` guard (`scripts/pre-tool-guard.js`) + `validate_review` —
+  bunlar aslında "0.6.0" olarak planlanmıştı ama hiç ayrı release
+  edilmedi, 0.7.0'a gömülü gitti.
+- Evrensel MCP konumlandırması: README/llms.txt artık "Claude Code eklentisi"
+  değil "evrensel stdio MCP server + Claude Code eklentisi" — Cursor, Codex
+  CLI, Windsurf, Antigravity kurulum blokları eklendi (Cursor/Codex
+  CLI/Antigravity formatları Context7 ile gerçek dokümantasyona karşı
+  doğrulandı, Windsurf bilinen ekosistem konvansiyonuna dayanıyor).
+- 57/57 test (`npm test`), `claude plugin validate` temiz, gerçek
+  `node mcp/router-server.js` + stdio `initialize`/`tools/list` ile 6
+  aracın da doğru şema/açıklamayla döndüğü bizzat doğrulandı (sadece unit
+  test değil).
+
+**npm paket adı serüveni (3 düzeltme, hepsi gerçek test ile bulundu):**
+1. `sirius` → `sirius-mcp` (bin anahtarıyla eşleşsin diye).
+2. `npm view sirius-mcp` → bu isim ZATEN alakasız gerçek bir pakete aitmiş
+   (3 ay önce yayınlanmış) → `aisentinel`'e geçildi (kullanıcıyla birlikte
+   npm'de gerçekten boş isimler taranarak seçildi).
+3. `aisentinel` registry'de müsaitti (404) ama `npm publish` sırasında
+   npm'in kendi typosquatting koruması reddetti — "`ai-sentinel`
+   (alakasız bir OpenClaw prompt-injection tespit eklentisi) ile çok
+   benziyor". Son hal: **`@aisentinel33/aisentinel`** (scoped,
+   `publishConfig.access=public`) — kurulan CLI komutu yine `aisentinel`.
+
+**npm publish engelleri (hepsi gerçek, sırayla çıktı):** (1) hesapta npm
+oturumu yoktu → `npm login`; (2) `.npmrc`'de eski/bozuk bir `_authToken`
+kalıntısı `npm login`'in yeni web-girişi tetiklemesini engelliyordu →
+silindi (yedek `.npmrc.bak`); (3) hesapta 2FA yoktu, npm publish için
+zorunlu → kullanıcı 2FA'yı GitHub bağlantısıyla açtı; (4) isim çakışması
+(yukarıda). **2026-12-21 06:48 UTC'de `npm publish` → `+ @aisentinel33/
+aisentinel@0.7.0` çıktısıyla GERÇEKTEN yayınlandı** — ama `npm view` hâlâ
+404 veriyor (npm'in kendi "may take a few minutes" yayılma gecikmesi,
+henüz tam propagate olmadı, takip edilecek).
+
+**AÇIK MADDE:** `npm view @aisentinel33/aisentinel` 200 dönünce
+`npx -y @aisentinel33/aisentinel` ile gerçek bir kurulum testi yapılacak,
+README'lerdeki "henüz doğrulanmadı" notu kaldırılacak. Glama admin'de
+Sync/Rebuild kullanıcı tarafından tetiklenmesi bekleniyor (benim erişimim
+yok) — v0.7.0'daki 6 aracı indekslemesi için gerekli.
+
 ### AÇIK MADDE — 14 GÜN SONRASI HATIRLATICI
 - **Tarih: 2026-12-31 veya sonrası.** Kullanıcıya hatırlat: repo artık
   14 gün + aktif commit şartını karşılıyor olmalı (repo 2026-12-17'de
