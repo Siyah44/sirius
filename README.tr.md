@@ -142,19 +142,13 @@ Bu açık repoya hiçbir tescilli CSS kopyalanmadı — her desen, kendi stack'i
 - `claude plugin details`, token-maliyet dökümünde MCP server'ı gerçekten bağlı olmasına rağmen (`claude mcp list` ile doğrulandı) `MCP servers (0)` olarak raporluyor — bu, maliyet raporunun MCP server'ları farklı bir kovada (bağlam-token yükü değil, ayrı bir süreç olarak) saydığı gibi görünüyor, ama gerçekten böyle olup olmadığını teyit etmek için Claude Code'un iç yapısına inmedik.
 - `orkestra` skill'inin 11 aşamalı pipeline'ı, tek bir production kod tabanında kanıtlanmış bir protokolün genelleştirilmiş hali. `orkestra:` öneki ile taze bir Claude Code oturumunda uçtan uca henüz canlı olarak tetiklenmedi — bu, gerçek bir şey için güvenmeden önce doğrulanması gereken bir sonraki adım.
 - macOS veya Linux'ta hiç kurulum çalıştırılmadı. Yukarıdakilerin hepsi Windows'ta doğrulandı.
-- **npm paket adı iki kez düzeltme gerektirdi.** İlk plan `sirius-mcp` idi, ama bu isim zaten gerçek, alakasız bir pakete aitmiş. Yerine konan scope'suz `aisentinel` müsaitti ama npm'in kendi typosquatting korumasına takıldı — "mevcut `ai-sentinel` paketine çok benziyor" (alakasız bir OpenClaw prompt-injection tespit eklentisi). Şimdi scope'lu **`@aisentinel33/aisentinel`** olarak yayınlanıyor (`package.json`, `"bin": {"aisentinel": "./mcp/router-server.js"}` — kurulan CLI komutu yine sadece `aisentinel`). `npm publish` gerçekten başarılı olana kadar aşağıdaki `npx -y @aisentinel33/aisentinel` 404 verebilir — bunun yerine `git clone` + doğrudan yol yöntemini kullanın; paket yayınlanınca aşağıdaki komutlar başka hiçbir değişiklik gerekmeden aynen çalışır.
+- **npm paket adı, yayınlanabilmesi için iki kez düzeltme gerektirdi.** İlk plan `sirius-mcp` idi, ama bu isim zaten gerçek, alakasız bir pakete aitmiş. Yerine konan scope'suz `aisentinel` müsaitti ama npm'in kendi typosquatting korumasına takıldı — "mevcut `ai-sentinel` paketine çok benziyor" (alakasız bir OpenClaw prompt-injection tespit eklentisi). **`@aisentinel33/aisentinel`** olarak yayınlandı (`package.json`, `"bin": {"aisentinel": "./mcp/router-server.js"}` — kurulan CLI komutu yine sadece `aisentinel`).
 
 ## 1 satırlık MCP kurulumu (herhangi bir MCP istemcisi, Claude Code eklenti kurulumu gerekmez)
 
-Router (`route_call`, `list_providers`, `reset_cooldowns`, `validate_review`, `second_opinion`, `get_savings_report`) bağımsız bir npm paketi olarak da geliyor, `aisentinel`, `npx` ile çalıştırılmak üzere tasarlandı — klonlama yok, eklenti kurulumu yok. Sirius'un geri kalanı (`orkestra` gate'li iş akışı skill'i, 4 agent, `PreToolUse` guard'ı) aşağıdaki Claude Code eklenti kurulumuna özgüdür; bu bölüm sadece router içindir.
+Router (`route_call`, `list_providers`, `reset_cooldowns`, `validate_review`, `second_opinion`, `get_savings_report`) bağımsız bir npm paketi olarak da geliyor, `@aisentinel33/aisentinel`, `npx` ile çalıştırılabiliyor — klonlama yok, eklenti kurulumu yok. Sirius'un geri kalanı (`orkestra` gate'li iş akışı skill'i, 4 agent, `PreToolUse` guard'ı) aşağıdaki Claude Code eklenti kurulumuna özgüdür; bu bölüm sadece router içindir.
 
-**⚠️ Henüz npm'de yayınlanmadı** (bkz. [Dürüst sınırlamalar](#dürüst-sınırlamalar)) — aşağıdaki komutlar kalıcı, nihai kurulum şeklidir ve `aisentinel` registry'de yayınlanınca olduğu gibi çalışır. O zamana kadar şunu kullanın:
-```bash
-git clone https://github.com/Siyah44/sirius.git
-cd sirius && npm install
-# sonra herhangi bir istemcide "npx -y @aisentinel33/aisentinel" yerine tam yolu gosterin:
-#   command: "node", args: ["<mutlak-yol>/sirius/mcp/router-server.js"]
-```
+**Yayınlandı ve doğrulandı.** `npm publish` başarıyla tamamlandı, paket registry'de canlı (`npm view @aisentinel33/aisentinel` → `0.7.0`). `npx -y @aisentinel33/aisentinel` gerçekten çalıştırıldı — paketi indirip server'ı başlattı, stdio `initialize`/`tools/list` round-trip'i 6 aracın tamamını döndürdü — sadece komutun doğru göründüğü varsayılmadı.
 
 **Claude Code:**
 ```bash

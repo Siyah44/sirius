@@ -53,6 +53,13 @@
   cekildi (`publishConfig: {"access":"public"}` eklendi), kurulan CLI
   komutu yine `aisentinel`. README'ler/llms.txt/CHANGELOG bu uc engelin
   hepsini ve nihai ismi yansitacak sekilde guncellendi.
+- **`npm publish` BASARILI oldu ve dogrulandi** (2026-12-21): `npm view
+  @aisentinel33/aisentinel version` registry'de `0.7.0` donuyor;
+  `npx -y @aisentinel33/aisentinel` gercekten calistirilip (paket
+  indirilip) stdio `initialize`/`tools/list` ile 6 aracin tamami dogru
+  sema/aciklamayla dondugu kanitlandi -- sadece komutun dogru gorundugu
+  varsayilmadi. README/README.tr/llms.txt/RELEASE_NOTES'taki "henuz
+  yayinlanmadi" notlari kaldirildi.
 - Evrensel MCP konumlandirmasi: README.md/README.tr.md'nin acilis cumlesi
   ve `llms.txt` artik "sadece Claude Code eklentisi" degil, "evrensel
   stdio MCP server (Claude Code, Cursor, Codex CLI, Windsurf, Antigravity,

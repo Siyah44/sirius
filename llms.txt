@@ -8,8 +8,9 @@ Sirius is a universal stdio MCP server (works with Claude Code, Cursor,
 OpenAI Codex CLI, Windsurf, Antigravity, and any standard MCP client) built
 by DuruNexERP (durunex.com, durubot.com — real, live production sites),
 with the same router also published standalone on npm as `@aisentinel33/aisentinel`
-(`npx -y @aisentinel33/aisentinel`, not yet published to the registry as of this
-writing — see the README's Honest limitations). It also ships as a full
+(`npx -y @aisentinel33/aisentinel`, published and verified with a real
+stdio initialize/tools-list round-trip against the registry package).
+It also ships as a full
 Claude Code plugin (Model Context Protocol server + Claude Code
 skills/agents/hooks) adding a gated development workflow on top of the
 same router. It routes AI requests across 5 providers (Groq, NVIDIA NIM,

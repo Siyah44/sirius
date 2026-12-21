@@ -146,19 +146,13 @@ No proprietary CSS was copied into this public repo — every pattern is describ
 - `claude plugin details` reports `MCP servers (0)` in its token-cost breakdown even though the MCP server is actually connected (confirmed via `claude mcp list`) — this looks like the cost report counts MCP servers in a different bucket (a separate process, not a context-token load), but we haven't dug into Claude Code's internals to confirm that's actually what's happening.
 - The `orkestra` skill's 11-stage pipeline is a generalization of a protocol proven in one production codebase. It has not yet been triggered live, end to end, inside a fresh Claude Code session via the `orkestra:` prefix — that's the next thing to verify before leaning on it for anything real.
 - No install has been run on macOS or Linux. Everything above was verified on Windows.
-- **The npm package name took two corrections.** The original plan was `sirius-mcp`, but that name turned out to already belong to a real, unrelated package. The replacement, unscoped `aisentinel`, was available but npm's own anti-typosquatting check rejected the publish — it's "too similar to existing package `ai-sentinel`" (an unrelated OpenClaw prompt-injection-detection plugin). It now publishes as the scoped **`@aisentinel33/aisentinel`** (`package.json`, `"bin": {"aisentinel": "./mcp/router-server.js"}` — the installed CLI command is still just `aisentinel`). Until `npm publish` has actually succeeded, `npx -y @aisentinel33/aisentinel` below may 404 — use the `git clone` + direct path method instead; the commands below work exactly as written once the package is live, no other change needed.
+- **The npm package name took two corrections before it could publish.** The original plan was `sirius-mcp`, but that name turned out to already belong to a real, unrelated package. The replacement, unscoped `aisentinel`, was available but npm's own anti-typosquatting check rejected the publish — it's "too similar to existing package `ai-sentinel`" (an unrelated OpenClaw prompt-injection-detection plugin). It's published as the scoped **`@aisentinel33/aisentinel`** (`package.json`, `"bin": {"aisentinel": "./mcp/router-server.js"}` — the installed CLI command is still just `aisentinel`).
 
 ## 1-line MCP setup (any MCP client, no Claude Code plugin install needed)
 
-The router (`route_call`, `list_providers`, `reset_cooldowns`, `validate_review`, `second_opinion`, `get_savings_report`) also ships as a standalone npm package, `aisentinel`, meant to be run via `npx` — no clone, no plugin install. The rest of Sirius (the `orkestra` gated workflow skill, the 4 agents, the `PreToolUse` guard) is specific to the Claude Code plugin install further down; this section is just the router.
+The router (`route_call`, `list_providers`, `reset_cooldowns`, `validate_review`, `second_opinion`, `get_savings_report`) also ships as a standalone npm package, `@aisentinel33/aisentinel`, runnable via `npx` — no clone, no plugin install. The rest of Sirius (the `orkestra` gated workflow skill, the 4 agents, the `PreToolUse` guard) is specific to the Claude Code plugin install further down; this section is just the router.
 
-**⚠️ Not published to npm yet** (see [Honest limitations](#honest-limitations)) — the commands below are the intended, permanent setup and will work as-is once `aisentinel` is live on the registry. Until then, use this instead:
-```bash
-git clone https://github.com/Siyah44/sirius.git
-cd sirius && npm install
-# then point any client below at the full path instead of "npx -y @aisentinel33/aisentinel":
-#   command: "node", args: ["<absolute-path-to>/sirius/mcp/router-server.js"]
-```
+**Published and verified.** `npm publish` succeeded and the package is live on the registry (`npm view @aisentinel33/aisentinel` returns `0.7.0`). `npx -y @aisentinel33/aisentinel` was run for real — it downloaded the published package, started the server, and a stdio `initialize`/`tools/list` round-trip returned all 6 tools — not just assumed to work because the commands look right.
 
 **Claude Code:**
 ```bash
