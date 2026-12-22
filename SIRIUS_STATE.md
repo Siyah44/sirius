@@ -418,6 +418,112 @@ tarafından tetiklenmesi gerekiyor (benim erişimim yok) — v0.7.0'daki 6
 aracı indekslemesi için. `hesreallyhim/awesome-claude-code`'a başvuru da
 hâlâ 2026-12-31 bekliyor (aşağıdaki madde).
 
+## v0.7.1 — Antigravity/Windows npx Düzeltmesi (2026-12-21/22)
+
+**Bulgu (gerçek testle, tahmin değil):** Antigravity (`agy`) Windows'ta
+`npx`'i `.cmd` kabuğu yüzünden spawn edemiyor
+(`'aisentinel' is not recognized`) — login durumundan bağımsız,
+tekrarlanabilir. `agy mcp add` + `agy -p "sirius list_providers'ı çağır"`
+ile canlı doğrulandı. Kanıtlanan çözüm: `npm install -g
+@aisentinel33/aisentinel` + `command: "node"` + `npm root -g` ile bulunan
+mutlak script yolu — bu, README'nin Antigravity bölümüne işlendi (hem
+EN hem TR), "Honest limitations"a madde eklendi.
+
+**Ayrıca:** README/README.tr'nin en üstüne tek satırlık, belirsizlik
+bırakmayan kurulum çağrısı eklendi (`npx -y @aisentinel33/aisentinel` —
+scoped paket adı npm'de benzersiz, bir AI asistanına "bunu kur" dendiğinde
+yanlış pakete gitme riski yok).
+
+**Yayın:** commit `1e6bd1f` → push → npm publish (0.7.1, ilk denemede
+2FA/EOTP gerekti, kullanıcı onayladı) → `claude plugin tag --push` →
+`gh release create sirius--v0.7.1`. npm tarafında bir ara "Cannot publish
+over previously staged version" (409) hatası alındı — npm'in kendi
+"Validating" aşamasında takılı kalmasıydı, gerçek bir hata değildi,
+kullanıcı npmjs.com panelinden "Publishing" durumunu görüp onayladıktan
+sonra "Published" oldu (CLI retry gerekmedi).
+
+---
+
+## v0.8.0 — Glama TDQS 4.4→4.7, Bash İzni Araştırması, freeTierCalls Bugfix (2026-12-22)
+
+**Tetikleyici:** Kullanıcı Glama'nın 6 aracın TDQS puanlarını (0.7.1 için
+4.4/5 ortalama, en düşük `get_savings_report` 4.1 ve `reset_cooldowns` 4.3)
+paylaştı, "en düşük puanı neden aldık, diğerlerini de incele" dedi.
+
+**Delegasyon deseni (token verimliliği için, kullanıcı talimatıyla):**
+Analiz+düzeltme TAMAMEN `agy`'ye devredildi (2 tur, `agy -p
+"--dangerously-skip-permissions"`, arka planda), ben sadece SONUÇLARI
+bağımsız doğruladım (node -c, npm test, git diff, kod spot-check) —
+körü körüne kabul edilmedi.
+
+**Tur 1 (sadece `mcp/router-server.js`):** 6 aracın hiçbirinde MCP
+`title`/`annotations` (readOnlyHint/destructiveHint/idempotentHint/
+openWorldHint) yoktu — asıl düşük puan nedeni. `instructions` alanı
+yeniden yapılandırıldı. **Doğrulandı:** node -c temiz, 70/70 PASS,
+annotations grep ile teyit edildi.
+
+**Kullanıcı itirazı:** "Bu 6 madde neden düzeltilmedi" (agy'nin ilk
+turda riskli bulup dokunmadığı 6 madde) — kullanıcı 3'ünü açıkça
+onayladı (dil paketi EN/TR, Bash izni araç seviyesi, freeTierCalls
+bug'ı), kalanı "bozmuyorsa düzelt" dedi.
+
+**Tur 2 (`router-server.js` + `savings-ledger.js` + `doctor-scan.js` +
+4 test dosyası):**
+- İki dilli (EN/TR) çalışma-zamanı hata mesajları eklendi.
+- **Bash izni araç seviyesinde kısıtlama ARAŞTIRILDI, YAPILMADI** —
+  Claude Code'un resmi sub-agent dokümantasyonu (`sub-agents.md`,
+  `errors.md`) doğrudan okunarak doğrulandı: `tools:` frontmatter alanı
+  `Bash(git diff:*)` gibi komut-deseni belirteçlerini DESTEKLEMİYOR,
+  sadece araç adı/MCP joker/`Agent()` kabul ediyor. Tahminle yanlış
+  syntax yazıp 3 ajanı (researcher/bulk-analyzer/reviewer) bozmaktan
+  kaçınıldı — kanıta dayalı "yapılmadı" kararı.
+- `freeTierCalls` bug'ı düzeltildi: `costUsd()` ile `recordCall()`
+  arasında tutarsız kontrol (bilinmeyen `providerId` yanlışlıkla
+  ücretsiz sayılıyordu) → ortak `ratePerMillionTokens()` yardımcısına
+  birleştirildi, regresyon testi eklendi.
+- `/tmp` dosya izinleri sıkılaştırıldı (symlink kontrolü + 0o600/0o700,
+  yol DEĞİŞMEDİ — geriye uyumluluk).
+- Node 24 `DEP0190` deprecation uyarısı giderildi (`doctor-scan.js`).
+- `route_call.prompt`'a `.min(1)` + 4 araca `outputSchema`/
+  `structuredContent` eklendi (`content[0].text` sözleşmesi korunarak).
+- **Doğrulandı:** node -c (3 dosya) temiz, **71/71 PASS**, 14 dosya
+  değişti (git status ile teyit edildi).
+
+**Versiyon kararı:** Kullanıcı "7.7" dedi, semver'e uymadığı için
+düzeltildi — gerçek değişiklik kapsamı (annotations = yeni özellik,
+sadece bugfix değil) `0.8.0` (minor) gerektiriyordu, kullanıcı onayladı.
+
+**Yayın:** `package.json`/`plugin.json`/`router-server.js` → `0.8.0`,
+`npm install` ile `package-lock.json` senkronize edildi, CHANGELOG
+girişi eklendi → commit `aa39bd0` → push → `npm publish` (bu seferki
+engel: npm OTURUMU KAPANMIŞTI — gün değişmişti, `npm whoami` 401 verdi,
+kullanıcı kendi PowerShell'inde `npm login` + EOTP browser onayı yaptı,
+sonra publish başarılı) → `claude plugin tag --push`
+(`sirius--v0.8.0`) → `gh release create`.
+
+**Ölçülmüş sonuç (Glama re-sync sonrası, kullanıcı paylaştı):**
+TDQS **4.4/5 → 4.7/5**, 6/6 A notu.
+
+| Araç | 0.7.1 | 0.8.0 |
+|---|---|---|
+| `get_savings_report` | 4.1 | 4.6 |
+| `reset_cooldowns` | 4.3 | **4.3 (değişmedi)** |
+| `route_call` | 4.4 | 4.8 |
+| `list_providers` | 4.5 | 4.8 |
+| `second_opinion` | 4.5 | 4.8 |
+| `validate_review` | 4.5 | 4.8 |
+
+Bu tablo `gh release edit` ile `sirius--v0.8.0` release notlarına da
+işlendi (kullanıcı talebiyle, "GitHub'daki güncelleme bu puanlamayı da
+içermeli").
+
+**AÇIK MADDE:** `reset_cooldowns` aynı "ne zaman kullan" tetikleyici
+cümlesi eklenmesine rağmen hiç puan kazanmadı (4.3→4.3) — tek parametreli
+basit bir araç olması mı, yoksa Glama'nın baktığı başka bir kritere mi
+takılıyor, netleşmedi. Bir sonraki küçük sürümde ayrıca incelenebilir.
+
+---
+
 ### AÇIK MADDE — 14 GÜN SONRASI HATIRLATICI
 - **Tarih: 2026-12-31 veya sonrası.** Kullanıcıya hatırlat: repo artık
   14 gün + aktif commit şartını karşılıyor olmalı (repo 2026-12-17'de
