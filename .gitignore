@@ -5,3 +5,4 @@ tools/doctor-log.json
 *.tgz
 .claude/settings.local.json
 RELEASE_NOTES_*_DRAFT.md
+.mcpregistry_*

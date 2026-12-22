@@ -2,16 +2,37 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod/v4';
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync, realpathSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { estimateTokensFromChars, recordCall, buildSavingsReport } from '../scripts/lib/savings-ledger.js';
+import { homedir } from 'node:os';
+import { estimateTokensFromChars, recordCall, buildSavingsReport, getLedgerPath } from '../scripts/lib/savings-ledger.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CONFIG_PATH = join(__dirname, '..', 'config', 'providers.default.json');
 
+export function resolveProvidersPath() {
+    const envPath = (process.env.SIRIUS_PROVIDERS_PATH || '').trim();
+    if (envPath && existsSync(envPath)) {
+        return { path: envPath, source: 'env:SIRIUS_PROVIDERS_PATH' };
+    }
+    try {
+        const home = homedir();
+        if (home) {
+            const userPath = join(home, '.sirius', 'providers.json');
+            if (existsSync(userPath)) {
+                return { path: userPath, source: '~/.sirius/providers.json' };
+            }
+        }
+    } catch {
+        // fallback to default
+    }
+    return { path: CONFIG_PATH, source: 'default' };
+}
+
 export function loadProviders() {
-    const raw = readFileSync(CONFIG_PATH, 'utf8');
+    const { path } = resolveProvidersPath();
+    const raw = readFileSync(path, 'utf8');
     return JSON.parse(raw).providers;
 }
 
@@ -356,7 +377,7 @@ const GATE_RESULT_SCHEMA = z.object({
 
 function createServer() {
     const server = new McpServer(
-        { name: 'sirius-router', version: '0.8.0' },
+        { name: 'sirius-router', version: '0.9.0' },
         {
             instructions:
                 'Sirius Router (sirius-router) is a multi-provider LLM router, cross-model code review gate, ' +
@@ -668,6 +689,51 @@ function createServer() {
     return server;
 }
 
+export function runCheckCli() {
+    const pkg = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
+    const cfg = resolveProvidersPath();
+    const providers = orderByTier(loadProviders());
+    const configured = providers.filter((p) => Boolean(process.env[p.envKey]));
+    const freeConfigured = configured.filter((p) => p.tier === 'free');
+    const ledger = buildSavingsReport();
+
+    const lines = [];
+    lines.push(`Sirius MCP v${pkg.version} — Provider & Environment Diagnostic`);
+    lines.push('================================================================');
+    lines.push(`Providers config : ${cfg.source} (${cfg.path})`);
+    lines.push(`Metrics ledger   : ${getLedgerPath()} (${ledger.totalCalls} calls, $${ledger.totalEstimatedSavingsUsd.toFixed(4)} est. saved)`);
+    lines.push('');
+    lines.push('Providers (API key values are NEVER printed):');
+    for (const p of providers) {
+        const isSet = Boolean(process.env[p.envKey]);
+        const badge = isSet ? '[READY]  ' : '[not set]';
+        lines.push(`  ${badge} ${p.id.padEnd(10)} (${p.tier.padEnd(4)})  env=${p.envKey.padEnd(18)}  model=${p.model}`);
+    }
+    lines.push('');
+    lines.push(`Summary: ${configured.length}/${providers.length} providers configured (${freeConfigured.length} free-tier ready).`);
+    if (configured.length === 0) {
+        lines.push('Tip: Set GROQ_API_KEY or NVIDIA_API_KEY for zero-cost routing; local tools (list_providers, validate_review, get_savings_report) already work with zero keys.');
+    }
+    lines.push('');
+    lines.push('Ready-to-paste mcp.json (Cursor / Claude Code / Windsurf / Antigravity):');
+    lines.push(JSON.stringify({
+        mcpServers: {
+            sirius: {
+                command: 'npx',
+                args: ['-y', '@aisentinel33/aisentinel'],
+                env: {
+                    GROQ_API_KEY: '<optional>',
+                    NVIDIA_API_KEY: '<optional>',
+                    DEEPSEEK_API_KEY: '<optional>',
+                    OPENAI_API_KEY: '<optional>',
+                    ANTHROPIC_API_KEY: '<optional>'
+                }
+            }
+        }
+    }, null, 2));
+    return lines.join('\n');
+}
+
 // realpathSync karsilastirmasi: npx/npm global bin sembolik baglantilar
 // uzerinden calistigi icin ham process.argv[1] dogrudan karsilastirmasi
 // (Claude Code plugin'i olarak dogrudan cagrildiginda calisan eski kontrol)
@@ -681,6 +747,10 @@ function isMainModule() {
 }
 
 if (isMainModule()) {
+    if (process.argv[2] === 'check' || process.argv.includes('check')) {
+        console.log(runCheckCli());
+        process.exit(0);
+    }
     void serveStdio(createServer);
     console.error('sirius-router MCP server running on stdio / sirius-router MCP server stdio uzerinde calisiyor');
 }

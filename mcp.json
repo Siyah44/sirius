@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "sirius": {
+      "command": "npx",
+      "args": ["-y", "@aisentinel33/aisentinel"],
+      "env": {
+        "GROQ_API_KEY": "",
+        "NVIDIA_API_KEY": "",
+        "DEEPSEEK_API_KEY": "",
+        "OPENAI_API_KEY": "",
+        "ANTHROPIC_API_KEY": ""
+      }
+    }
+  }
+}

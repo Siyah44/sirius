@@ -5,7 +5,7 @@
 // varsa orada, yoksa os.tmpdir() altinda tek bir JSON dosyasi tutar.
 import { readFileSync, writeFileSync, mkdirSync, lstatSync, chmodSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 
 // KABA, blended (giris/cikis ayrilmamis) USD/1M-token tahminleri -- gercek
 // faturalamayi degil, "bu cagri yerine dogrudan Claude Sonnet kullansaydin
@@ -20,17 +20,29 @@ const USD_PER_MILLION_TOKENS = {
 };
 const BASELINE_PROVIDER_ID = 'anthropic';
 
-// Sadece testler icin -- gercek CLAUDE_PLUGIN_DATA/tmpdir yolunu kirletmeden
+// Sadece testler icin -- gercek CLAUDE_PLUGIN_DATA/~/.sirius/tmpdir yolunu kirletmeden
 // izole bir dosya yoluna yonlendirmeyi saglar.
 let pathOverride = null;
 export function _setLedgerPathForTests(path) {
     pathOverride = path;
 }
 
-function ledgerPath() {
+export function getLedgerPath() {
     if (pathOverride) return pathOverride;
-    const base = process.env.CLAUDE_PLUGIN_DATA || tmpdir();
-    return join(base, 'sirius-metrics.json');
+    if (process.env.CLAUDE_PLUGIN_DATA) {
+        return join(process.env.CLAUDE_PLUGIN_DATA, 'sirius-metrics.json');
+    }
+    try {
+        const home = homedir();
+        if (home) return join(home, '.sirius', 'metrics.json');
+    } catch {
+        // fallback below
+    }
+    return join(tmpdir(), 'sirius-metrics.json');
+}
+
+function ledgerPath() {
+    return getLedgerPath();
 }
 
 function emptyLedger() {

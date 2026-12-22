@@ -32,6 +32,51 @@ setine yazar.
 - **Boşluk/boyut**: standart satır yüksekliği, standart etiket genişliği,
   köşe yarıçapı
 
+## Somut Örnek (jenerik, gerçek proje değerleri değil)
+
+Önce — her bileşen kendi sabit rengini taşır, tema değiştirmek için her
+dosyada arama-değiştirme gerekir:
+```css
+.card-header { border-left: 3px solid #0078D4; }
+.kpi-tile    { border-left: 3px solid #0078D4; }
+.btn-primary { background: #0078D4; }
+```
+Sonra — tek bir yerde tanımlanan değişkene referans verilir; bir ekran
+kendi kapsamında sadece değişkeni override ederek tema değiştirir, hiçbir
+bileşen kuralı tekrar yazılmaz:
+```css
+.scope { --accent: #0078D4; --accent-dark: #005A9E; }
+.scope .card-header { border-left: 3px solid var(--accent); }
+.scope .kpi-tile    { border-left: 3px solid var(--accent); }
+.scope .btn-primary { background: var(--accent); }
+
+/* Belirli bir ekran kendi kapsamında rengi değiştirir: */
+.scope.theme-green { --accent: #107C10; --accent-dark: #0B6A0B; }
+```
+
+## Hangi Renkler ASLA Parametrik Yapılmamalı
+
+Her rengi değişkene bağlamak YANLIŞ bir genelleme olur. İki kategoriyi
+karıştırma:
+
+- **Marka/vurgu rengi (parametrik olmalı):** Sayfanın/bağlamın "ana"
+  rengi — ekrana göre değişmesi beklenir (kasa=yeşil, çek=mavi gibi).
+- **Durum/anlam rengi (SABİT kalmalı):** Başarı=yeşil, hata/tehlike=kırmızı,
+  uyarı=sarı/amber gibi renkler bir ANLAM taşır. Bunları marka rengine
+  bağlarsan, marka rengi kırmızı olan bir ekranda "başarı" mesajı da
+  kırmızı görünür — kullanıcı yanlış anlar. Durum renkleri her zaman kendi
+  sabit hex değerinde kalır, hiçbir bağlamda override edilmez.
+- Ayrıca kasıtlı olarak zenginleştirilmiş/gradyanlı özel bir bileşen tonu
+  (örn. birincil butonun kendine özgü, borderlardan biraz farklı bir mavi
+  gradyanı) varsa, bunu da zorla ana vurgu değişkenine eşitleme — görsel
+  olarak kasıtlı bir fark varsa ayrı kalmalı.
+
+**Pratik denetim:** Bir rengi değişkene bağlamadan önce sor: "Bu renk bu
+ekranın temasına göre mi değişir (parametrik), yoksa her zaman aynı anlamı
+mı taşır (sabit)?" Cevap belirsizse, DOKUNMA — yanlış bir varsayımla
+anlamsal rengi temalaştırmak, temasız bırakılan gerçek bir marka rengini
+unutmaktan daha kötü bir hatadır (kullanıcıya yanlış sinyal verir).
+
 ## Bağlama Göre Geçersiz Kılma (override)
 
 Yapı katmanı (`patterns.md`) hep aynı kalırken, bir ekran/modül kendi token

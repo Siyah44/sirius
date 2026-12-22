@@ -524,6 +524,22 @@ takılıyor, netleşmedi. Bir sonraki küçük sürümde ayrıca incelenebilir.
 
 ---
 
+### ✅ Faz 11 — v0.9.0: Official MCP Registry, CLI `check`, Kalıcı Ledger, Benchmark & UI Tokens (2026-12-22, GITHUB PUSHED — NPM/REGISTRY HAZIR)
+
+**Ne yapıldı (mevcut 6 MCP aracının şeması korunarak):**
+- **Sürüm `0.9.0` senkronizasyonu:** `package.json`, `server.json`, `.claude-plugin/plugin.json`, `mcp/router-server.js` ve `tests/v08.test.js` `0.9.0` olarak senkronlandı (`0.8.0` zaten npm'de yayında olduğu için).
+- **UI Design Tokens (`skills/ui-design/tokens.md`):** +45 satır kurumsal UI token güncellemesi dahil edildi.
+- **Official MCP Registry:** `package.json`'a `"mcpName": "io.github.Siyah44/sirius"` ve `files` içine `server.json`, `mcp.json`, `benchmarks/` eklendi; kökte `2025-12-11` şemasına uygun `server.json` oluşturuldu; `.gitignore`'a `.mcpregistry_*` eklendi.
+- **Cursor Marketplace & README:** Kökte tek tık kopyalanabilir `mcp.json` eklendi; `README.md` içindeki `"via Context7"` ifadesi temizlendi.
+- **CLI Teşhis Modu & Özel Sağlayıcılar (`mcp/router-server.js`):**
+  - `node mcp/router-server.js check` (`npx @aisentinel33/aisentinel check`) komutu eklendi (API anahtar değerlerini asla yazdırmaz, sağlayıcı durumu + hazır `mcp.json` bloğu basıp `exit 0` döner).
+  - `SIRIUS_PROVIDERS_PATH` ve `~/.sirius/providers.json` özel sağlayıcı dosyası desteği eklendi.
+- **Kalıcı Metrik Ledger (`scripts/lib/savings-ledger.js`):** `CLAUDE_PLUGIN_DATA` yoksa `os.tmpdir()` yerine kalıcı `~/.sirius/metrics.json` (`0600`, symlink korumalı, fallback `os.tmpdir()`) kullanılır; `getLedgerPath()` dışa aktarıldı.
+- **Tekrarlanabilir Benchmark Paketi (`benchmarks/`):** `fixtures.json` (20 üretim diff hatası), `run-benchmark.js` (offline deterministik `20/20 PASS`, `--live` canlı model destekli) ve `benchmarks/README.md` eklendi.
+- **Doğrulandı:** `npm test` → **76/76 PASS**, `node mcp/router-server.js check` → `exit 0`, `node benchmarks/run-benchmark.js` → **20/20 PASS (100%)**.
+
+---
+
 ### AÇIK MADDE — 14 GÜN SONRASI HATIRLATICI
 - **Tarih: 2026-12-31 veya sonrası.** Kullanıcıya hatırlat: repo artık
   14 gün + aktif commit şartını karşılıyor olmalı (repo 2026-12-17'de

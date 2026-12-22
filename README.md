@@ -61,7 +61,7 @@ The router is also listed on [Glama's MCP server directory](https://glama.ai/mcp
 
 **Quota detection is done right, not naively.** A slow response does *not* mean a quota is exhausted — it might just mean the network is slow. The router checks the HTTP status code and response body first (`429`, `402`, substrings like `insufficient_quota` / `rate_limit` — these arrive instantly and are unambiguous), and only treats a timeout (20s per provider, configurable) as a secondary, weaker signal meaning "skip this provider for now," never "this provider is out of quota."
 
-Claude's Messages API is deliberately handled as a different request shape rather than being forced into the OpenAI-compatible mold the other four providers share — verified against the real API docs (via Context7), not guessed.
+Claude's Messages API is deliberately handled as a different request shape rather than being forced into the OpenAI-compatible mold the other four providers share — verified against the official API documentation, not guessed.
 
 **Proven:** a request with a deliberately invalid key reached Groq's real production endpoint and got back a real `401 Invalid API Key` — the full path from `userConfig.sensitive` through the plugin manifest's `${user_config.*}` substitution to the MCP server's actual environment variable was exercised end to end, not just unit-tested in isolation.
 
