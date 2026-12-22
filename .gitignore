@@ -6,3 +6,4 @@ tools/doctor-log.json
 .claude/settings.local.json
 RELEASE_NOTES_*_DRAFT.md
 .mcpregistry_*
+mcp-publisher.exe

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0
+- Official MCP Registry (`registry.modelcontextprotocol.io`) yayini icin `server.json` (schema `2025-12-11`) ve `package.json` `mcpName` (`io.github.Siyah44/sirius`) eklendi.
+- Cursor Marketplace ve tek tik kurulum icin koke `mcp.json` eklendi.
+- `npx -y @aisentinel33/aisentinel check` CLI teshis modu + `SIRIUS_PROVIDERS_PATH` / `~/.sirius/providers.json` ozel saglayici destegi eklendi.
+- Tasarruf metrikleri `os.tmpdir()` yerine kalici `~/.sirius/metrics.json` (`0600`, symlink korumali) altina tasindi.
+- 20 uretim diff hatasini kapsayan tekrarlanabilir `benchmarks/` paketi (`node benchmarks/run-benchmark.js`, 20/20 PASS) ve `tests/v08.test.js` (toplam 76/76 PASS) eklendi.
+- `skills/ui-design/tokens.md` kurumsal UI tokenlari genisletildi.
+
 ## 0.8.0
 - Glama Tool Definition Quality Score (TDQS) icin 6 MCP aracinin (`route_call`,
   `list_providers`, `reset_cooldowns`, `validate_review`, `second_opinion`,
