@@ -69,7 +69,7 @@ Claude's Messages API is deliberately handled as a different request shape rathe
 
 **Cross-model independent code review (`second_opinion`).** Sends a `diff` (plus an optional `plan`) to a provider other than the one that wrote the code — `exclude_provider` defaults to `"anthropic"`, specifically so Claude is never asked to grade its own work — using the `"review"` task-type order and a strict independent-reviewer system prompt that forces the same `DECISION`/`CRITICAL`/`HIGH`/... format `agents/reviewer.md` uses. The raw response is run through the same `validate_review` gate automatically (see below), returning `{ providerUsed, modelUsed, rawReview, gateResult }`.
 
-**Live savings counter (`get_savings_report`).** Every successful `route_call` is recorded in a local ledger (`scripts/lib/savings-ledger.js`) — a JSON file under `CLAUDE_PLUGIN_DATA` or the OS temp dir, never in your git repo. Token counts come from each provider's own `usage` field when the response includes one, otherwise a chars/4 estimate (flagged `estimated: true`). `get_savings_report` returns total calls, free-tier ratio, per-provider breakdown, and an estimated total USD saved versus a direct Claude Sonnet baseline — using rough, blended per-provider USD/1M-token rates, clearly labeled as an estimate, not exact billing.
+**Live savings counter (`get_savings_report`).** Every successful `route_call` and `second_opinion` call is recorded in a local ledger (`scripts/lib/savings-ledger.js`) — a JSON file under `CLAUDE_PLUGIN_DATA` or the OS temp dir, never in your git repo. Token counts come from each provider's own `usage` field when the response includes one, otherwise a chars/4 estimate (flagged `estimated: true`). `get_savings_report` returns total calls, free-tier ratio, per-provider breakdown, and an estimated total USD saved versus a direct Claude Sonnet baseline — using rough, blended per-provider USD/1M-token rates, clearly labeled as an estimate, not exact billing.
 
 ### 2. Orkestra — a gated development workflow, not a single-shot prompt
 
@@ -134,7 +134,7 @@ No proprietary CSS was copied into this public repo — every pattern is describ
 
 ## Proven (ran these, not just wrote them)
 
-- **57/57 tests pass**, real `node --test` output, not a claimed number — `npm test` to see it yourself. 31 cover the router (tier/task-type ordering, 429/body-substring/timeout quota detection, cascade fallback, cooldown reset, `system`/`max_tokens` wiring, `list_providers` key-leak check, `validate_review`'s decision parsing + scope-violation detection + fail-closed missing-`DECISION` handling, and `second_opinion`'s exclude-provider + validate_review composition); 11 cover the `PreToolUse` guard (`checkCommand` — the 4 destructive patterns plus the routine commands that must NOT trigger it); 10 cover the savings ledger (`estimateSavingsUsd`'s free/paid/baseline math, accumulation across calls, `get_savings_report`'s percentage and empty-state output); 5 cover doc-mapper's glob matcher and marker-block safety (including the "file doesn't exist → refuse" and "second run preserves hand-written content" cases).
+- **70/70 tests pass**, real `node --test` output, not a claimed number — `npm test` to see it yourself. 40 cover the router and MCP stdio protocol (provider schema loading, tier/task-type ordering, 429/402/body-substring/timeout/network-error quota detection, OpenAI-compat & Anthropic usage extraction, cascade fallback & all-fail handling, cooldown remaining/reset-all, `system`/`max_tokens` wiring, `list_providers` key-leak check, `validate_review`'s decision parsing + scope-violation detection + fail-closed missing-`DECISION` handling, `second_opinion`'s exclude-provider + validate_review composition, and a real stdio `initialize`/`tools/list`/`tools/call` round-trip verifying all 6 tools and their MCP annotations); 12 cover the `PreToolUse` guard (`checkCommand` — the 4 destructive patterns plus routine non-matching commands, and the CLI stdin/stdout JSON hook contract); 10 cover the savings ledger (`estimateSavingsUsd`'s free/paid/baseline math, accumulation across calls, `get_savings_report`'s percentage and empty-state output); 8 cover doc-mapper & doctor (`globMatch`, `upsertMarkerBlock`'s create/update/append/duplicate-marker safety, and `scanTools`'s `autoRun: false` invariant).
 - **A real bug was caught by the test suite and fixed before merge**: the doc-mapper's glob matcher mishandled a pattern with no wildcard, requiring both a prefix *and* a suffix match when only a prefix should have been required. The test that caught it is still in the suite.
 - **Measured token overhead**: `claude plugin details sirius@sirius-marketplace` reports ~1,372 tokens added to every session (across all 4 skills + 4 agents combined), with per-component invocation costs ranging roughly 480–2,400 tokens. This is a real measurement from running this exact plugin, not an industry-wide claim.
 - **Full install cycle tested end to end**: `claude plugin marketplace add` → `claude plugin install` → `claude plugin details` all ran clean with zero errors. 4/4 skills recognized (`doc-mapper`, `orkestra`, `orkestra-doctor`, `ui-design`), 4/4 agents recognized (`architect`, `bulk-analyzer`, `researcher`, `reviewer`), 1/1 hook recognized, MCP server connected (confirmed separately via `claude mcp list`).
@@ -155,7 +155,7 @@ No proprietary CSS was copied into this public repo — every pattern is describ
 
 The router (`route_call`, `list_providers`, `reset_cooldowns`, `validate_review`, `second_opinion`, `get_savings_report`) also ships as a standalone npm package, `@aisentinel33/aisentinel`, runnable via `npx` — no clone, no plugin install. The rest of Sirius (the `orkestra` gated workflow skill, the 4 agents, the `PreToolUse` guard) is specific to the Claude Code plugin install further down; this section is just the router.
 
-**Published and verified.** `npm publish` succeeded and the package is live on the registry (`npm view @aisentinel33/aisentinel` returns `0.7.0`). `npx -y @aisentinel33/aisentinel` was run for real — it downloaded the published package, started the server, and a stdio `initialize`/`tools/list` round-trip returned all 6 tools — not just assumed to work because the commands look right.
+**Published and verified.** `npm publish` succeeded and the package is live on the registry (`npm view @aisentinel33/aisentinel` returns `0.7.1`). `npx -y @aisentinel33/aisentinel` was run for real — it downloaded the published package, started the server, and a stdio `initialize`/`tools/list` round-trip returned all 6 tools — not just assumed to work because the commands look right.
 
 **Claude Code:**
 ```bash
@@ -213,7 +213,75 @@ npm root -g   # note the path it prints, e.g. C:\Users\<you>\AppData\Roaming\npm
 
 On macOS/Linux this hasn't been tested yet — `npx` may work fine there since the Windows failure is specifically about `.cmd` shim spawning, a Windows-only mechanism. If `npx` fails for you on Antigravity, use the global-install method above regardless of OS.
 
-API keys are read from environment variables (`GROQ_API_KEY`, `NVIDIA_API_KEY`, `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) — set whichever ones you have in your shell/client environment before launching; all five are optional, same as the plugin install below.
+API keys are read from environment variables — set whichever ones you have in your shell/client environment before launching; all five are optional, same as the plugin install below.
+
+| Environment variable | Provider | Tier | Required |
+|---|---|---|---|
+| `GROQ_API_KEY` | Groq | free | Optional |
+| `NVIDIA_API_KEY` | NVIDIA NIM | free | Optional |
+| `DEEPSEEK_API_KEY` | DeepSeek | paid | Optional |
+| `OPENAI_API_KEY` | OpenAI | paid | Optional |
+| `ANTHROPIC_API_KEY` | Anthropic Claude API | paid | Optional |
+
+## MCP tools reference & examples
+
+All 6 tools are exposed over stdio by `sirius-router` (`mcp/router-server.js`) with MCP `title` and `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`):
+
+| Tool | Read-only | External API | API key needed | Purpose |
+|---|---|---|---|---|
+| `list_providers` | Yes | No | No | Inspect configured providers (`configured: true/false`, never raw keys) and remaining cooldown seconds |
+| `route_call` | No | Yes | Yes (any 1+) | Route a prompt across configured providers by `task_type` (`bulk`, `code`, `review`, `architecture`) with quota failover |
+| `second_opinion` | No | Yes | Yes (any 1+ non-excluded) | Get an independent cross-model code review of a git `diff` (excludes `anthropic` by default) gated by `validate_review` |
+| `validate_review` | Yes | No | No | Programmatically enforce `CRITICAL`/`HIGH` → `REJECT`, fail closed on missing `DECISION`, and check `planned_files` vs `changed_files` |
+| `reset_cooldowns` | No (in-memory) | No | No | Clear the 5-minute in-memory quota cooldown for one `provider_id` or all providers |
+| `get_savings_report` | Yes | No | No | Read cumulative call counts, free-tier ratio, and estimated USD saved from the local ledger |
+
+**Example calls (MCP tool arguments):**
+
+```json
+// 1. Check which providers are configured (works with zero API keys)
+// Tool: list_providers
+{}
+```
+
+```json
+// 2. Route a general prompt free-tier-first (or pass task_type: "code" | "review" | "architecture")
+// Tool: route_call
+{
+  "prompt": "Summarize the top 3 recurring error patterns in this log snippet: ...",
+  "task_type": "bulk",
+  "max_tokens": 512
+}
+```
+
+```json
+// 3. Request an independent cross-model diff review (excludes Claude by default)
+// Tool: second_opinion
+{
+  "diff": "diff --git a/src/auth.js b/src/auth.js\n...",
+  "plan": "Add rate limiting to login endpoint without changing token format.",
+  "risk_level": "HIGH",
+  "planned_files": ["src/auth.js"],
+  "changed_files": ["src/auth.js"]
+}
+```
+
+```json
+// 4. Enforce the review decision rule and scope check locally (zero API keys needed)
+// Tool: validate_review
+{
+  "review_text": "DECISION: APPROVE\nCRITICAL: SQL injection in query\nHIGH: yok",
+  "planned_files": ["src/auth.js"],
+  "changed_files": ["src/auth.js", "src/billing.js"]
+}
+// -> valid: false, code: "INVALID_REVIEW_DECISION", enforcedDecision: "REJECT", scopeViolation: true
+```
+
+```json
+// 5. Inspect cumulative free-tier usage and estimated savings
+// Tool: get_savings_report
+{}
+```
 
 ## Installation — step by step
 
@@ -266,6 +334,15 @@ npm test
 - Secrets are stored via Claude Code's own `userConfig.sensitive` mechanism (OS keychain where available, falling back to a user-scoped credentials file) — Sirius does not implement its own encryption layer on top of it. Rolling your own crypto on top of a mechanism the platform already provides would add a second thing to keep in sync and a second place for a leak, not more security.
 - Everything that writes to disk outside of dependency/build output uses the same marker-block pattern (`scripts/lib/marker-upsert.js`) — one implementation, shared between Doc Mapper and the optional `CLAUDE.md` updater, not two slightly-different copies that could drift apart.
 - Dependencies: `@modelcontextprotocol/server`, `zod` (see `package.json`). Node.js (ESM modules, `node --test`).
+
+## Security
+
+- **API keys & secrets:** Provider keys are read only from environment variables (or Claude Code's `userConfig.sensitive` keychain/credentials store). They are sent solely in outbound HTTPS headers to the configured provider endpoint, never logged, never written to disk, and never returned by any MCP tool (`list_providers` returns only `configured: true/false`, verified by test).
+- **Zero repository writes by the MCP server:** The standalone MCP server (`mcp/router-server.js`) never modifies files in your git repository. Only `route_call` and `second_opinion` make outbound network requests and append aggregate counts (provider id, token count, estimated USD) to a local JSON ledger under `CLAUDE_PLUGIN_DATA` or the OS temp directory (`scripts/lib/savings-ledger.js`); prompts and completions are never written to the ledger.
+- **Read-only vs. mutating tools:** `list_providers`, `validate_review`, and `get_savings_report` are strictly read-only local tools (`readOnlyHint: true`, `openWorldHint: false`) and work with zero API keys configured.
+- **No silent installs:** `orkestra-doctor` never executes package or plugin install commands (`autoRun: false`).
+- **Guard boundaries:** In the Claude Code plugin, `scripts/pre-tool-guard.js` is a regex-based confirmation tripwire (`permissionDecision: "ask"`) for common accidental destructive Bash commands — not a sandbox. Note also that the `researcher`, `bulk-analyzer`, and `reviewer` agent definitions include `Bash` access (for running read-only commands such as `git diff` or `git log`), so their read-only behavior is enforced by instructions and the guard hook rather than by OS-level sandboxing.
+- **Vulnerability reporting:** Please report security issues via [GitHub Issues](https://github.com/Siyah44/sirius/issues) (avoid posting live API keys or sensitive credentials in public reports).
 
 ## License
 

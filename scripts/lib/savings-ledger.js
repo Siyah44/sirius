@@ -3,7 +3,7 @@
 // toplam/saglayici-bazli/ucretsiz-oran/tahmini-USD-tasarrufu doner. Kullanicinin
 // git reposuna HIC yazmaz -- CLAUDE_PLUGIN_DATA (plugin'in kalici veri dizini)
 // varsa orada, yoksa os.tmpdir() altinda tek bir JSON dosyasi tutar.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, lstatSync, chmodSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -37,9 +37,19 @@ function emptyLedger() {
     return { totalCalls: 0, freeTierCalls: 0, totalEstimatedSavingsUsd: 0, byProvider: {}, updatedAt: null };
 }
 
+function isSymlink(p) {
+    try {
+        return lstatSync(p).isSymbolicLink();
+    } catch {
+        return false;
+    }
+}
+
 export function loadLedger() {
     try {
-        const raw = readFileSync(ledgerPath(), 'utf8');
+        const p = ledgerPath();
+        if (isSymlink(p)) return emptyLedger();
+        const raw = readFileSync(p, 'utf8');
         const parsed = JSON.parse(raw);
         return { ...emptyLedger(), ...parsed, byProvider: { ...(parsed.byProvider ?? {}) } };
     } catch {
@@ -50,16 +60,28 @@ export function loadLedger() {
 function saveLedger(ledger) {
     try {
         const p = ledgerPath();
-        mkdirSync(dirname(p), { recursive: true });
-        writeFileSync(p, JSON.stringify(ledger, null, 2));
+        // Paylasilan /tmp altinda onceden yerlestirilmis bir symlink'i takip etmeyiz;
+        // dosya yolunu (geriye donuk uyumluluk icin) degistirmeden izinleri 0o600
+        // ile sinirliyoruz.
+        if (isSymlink(p)) return;
+        mkdirSync(dirname(p), { recursive: true, mode: 0o700 });
+        writeFileSync(p, JSON.stringify(ledger, null, 2), { mode: 0o600 });
+        if (process.platform !== 'win32') {
+            chmodSync(p, 0o600);
+        }
     } catch {
         // Metrik kaydi basarisiz olursa route_call'un kendi cevabini BOZMAZ.
     }
 }
 
+function ratePerMillionTokens(providerId) {
+    return Object.hasOwn(USD_PER_MILLION_TOKENS, providerId)
+        ? USD_PER_MILLION_TOKENS[providerId]
+        : USD_PER_MILLION_TOKENS[BASELINE_PROVIDER_ID];
+}
+
 function costUsd(providerId, tokens) {
-    const rate = USD_PER_MILLION_TOKENS[providerId] ?? USD_PER_MILLION_TOKENS[BASELINE_PROVIDER_ID];
-    return (tokens / 1_000_000) * rate;
+    return (tokens / 1_000_000) * ratePerMillionTokens(providerId);
 }
 
 export function estimateSavingsUsd(providerId, tokens) {
@@ -80,10 +102,12 @@ export function recordCall(providerId, tokens, options = {}) {
 
     const ledger = loadLedger();
     ledger.totalCalls += 1;
-    if ((USD_PER_MILLION_TOKENS[providerId] ?? 0) === 0) ledger.freeTierCalls += 1;
+    if (ratePerMillionTokens(providerId) === 0) ledger.freeTierCalls += 1;
     ledger.totalEstimatedSavingsUsd += savingsUsd;
 
-    const current = ledger.byProvider[providerId] ?? { calls: 0, tokens: 0, estimatedSavingsUsd: 0 };
+    const current = Object.hasOwn(ledger.byProvider, providerId)
+        ? ledger.byProvider[providerId]
+        : { calls: 0, tokens: 0, estimatedSavingsUsd: 0 };
     current.calls += 1;
     current.tokens += safeTokens;
     current.estimatedSavingsUsd += savingsUsd;

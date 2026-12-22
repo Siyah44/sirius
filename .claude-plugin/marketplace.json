@@ -1,6 +1,6 @@
 {
   "name": "sirius-marketplace",
-  "description": "DuruNexERP Sirius eklentisi icin yerel/yayin marketplace tanimi.",
+  "description": "Marketplace manifest for the DuruNexERP Sirius Claude Code plugin.",
   "owner": {
     "name": "DuruNexERP"
   },
@@ -8,7 +8,7 @@
     {
       "name": "sirius",
       "source": "./",
-      "description": "Cok saglayicili AI yonlendirme, eksik arac tespiti (kurulum otomatik calistirilmaz, sadece listelenir) ve gate'li gelistirme orkestrasyonu."
+      "description": "Multi-provider free-first LLM router, cross-model code review, live savings counter, dependency drift detection (reports only, never auto-installs), safe marker-block module documentation, and gated AI development workflow."
     }
   ]
 }

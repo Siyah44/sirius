@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { checkCommand } from '../scripts/pre-tool-guard.js';
 
 test('checkCommand: rutin gelistirme komutlari false positive vermeden gecer', () => {
@@ -83,4 +84,21 @@ test('checkCommand: bos veya gecersiz girdi null doner', () => {
     assert.equal(checkCommand('   '), null);
     assert.equal(checkCommand(undefined), null);
     assert.equal(checkCommand(null), null);
+});
+
+test('pre-tool-guard CLI: yikici Bash komutunda permissionDecision=ask, digerlerinde sessiz exit 0 doner', () => {
+    const runHook = (payload) => execFileSync(process.execPath, ['scripts/pre-tool-guard.js'], {
+        input: typeof payload === 'string' ? payload : JSON.stringify(payload),
+        encoding: 'utf8'
+    });
+
+    const askOut = runHook({ tool_name: 'Bash', tool_input: { command: 'rm -rf /' } });
+    const parsed = JSON.parse(askOut);
+    assert.equal(parsed.hookSpecificOutput.hookEventName, 'PreToolUse');
+    assert.equal(parsed.hookSpecificOutput.permissionDecision, 'ask');
+    assert.match(parsed.hookSpecificOutput.permissionDecisionReason, /^Sirius guard:/);
+
+    assert.equal(runHook({ tool_name: 'Bash', tool_input: { command: 'npm test' } }), '');
+    assert.equal(runHook({ tool_name: 'Write', tool_input: { command: 'rm -rf /' } }), '');
+    assert.equal(runHook('not-valid-json'), '');
 });

@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
-    orderByTier, orderByTaskType, callProvider, routeWithCascade, _resetQuotaCooldowns,
-    resetCooldowns, listProviders, validateReview, parseReviewFields, hasRealFinding,
-    buildSecondOpinionPrompt
+    loadProviders, orderByTier, orderByTaskType, callProvider, routeWithCascade,
+    _resetQuotaCooldowns, cooldownRemainingSec, resetCooldowns, listProviders,
+    validateReview, parseReviewFields, hasRealFinding, buildSecondOpinionPrompt
 } from '../mcp/router-server.js';
 
 test('orderByTier: ucretsiz her zaman ucretliden once gelir', () => {
@@ -478,4 +482,263 @@ test('second_opinion kompozisyonu: APPROVE + gercek CRITICAL donerse gateResult 
     assert.equal(gateResult.enforcedDecision, 'REJECT');
 
     delete process.env.OPENAI_API_KEY;
+});
+
+// --- Ek kapsam: loadProviders, cooldown, hata/usage dallari, stdio MCP -----
+
+test('loadProviders: 5 varsayilan saglayiciyi eksiksiz sema alanlariyla yukler', () => {
+    const providers = loadProviders();
+    assert.equal(providers.length, 5);
+    assert.deepEqual(providers.map((p) => p.id), ['groq', 'nvidia', 'deepseek', 'openai', 'anthropic']);
+    for (const p of providers) {
+        assert.ok(p.label && p.tier && p.shape && p.envKey && p.baseUrl && p.model && p.quotaSignal && p.timeoutMs);
+    }
+});
+
+test('cooldownRemainingSec ve resetCooldowns(): tum saglayicilari tek seferde sifirlar', async (t) => {
+    _resetQuotaCooldowns();
+    assert.equal(cooldownRemainingSec('groq'), 0);
+
+    process.env.GROQ_API_KEY = 'fake';
+    process.env.NVIDIA_API_KEY = 'fake';
+    t.mock.method(global, 'fetch', async () => ({
+        ok: false, status: 429, text: async () => 'Too Many Requests'
+    }));
+
+    await routeWithCascade('merhaba');
+    assert.ok(cooldownRemainingSec('groq') > 0);
+    assert.ok(cooldownRemainingSec('nvidia') > 0);
+
+    const allReset = resetCooldowns();
+    assert.deepEqual(allReset.reset.sort(), ['groq', 'nvidia']);
+    assert.equal(cooldownRemainingSec('groq'), 0);
+    assert.equal(cooldownRemainingSec('nvidia'), 0);
+
+    delete process.env.GROQ_API_KEY;
+    delete process.env.NVIDIA_API_KEY;
+});
+
+test('callProvider: API anahtari eksikse skippedNoKey=true doner', async () => {
+    delete process.env.MISSING_TEST_KEY;
+    const provider = {
+        id: 'test', tier: 'free', shape: 'openai-compat', envKey: 'MISSING_TEST_KEY',
+        baseUrl: 'https://example.invalid/chat', model: 'x',
+        authHeader: 'Authorization', authPrefix: 'Bearer ',
+        quotaSignal: { statusCodes: [429, 402], bodySubstrings: [] },
+        timeoutMs: 1000
+    };
+    const result = await callProvider(provider, 'merhaba');
+    assert.equal(result.ok, false);
+    assert.equal(result.skippedNoKey, true);
+    assert.equal(result.quotaExhausted, false);
+});
+
+test('callProvider: HTTP 402 quotaExhausted=true olarak isaretlenir', async (t) => {
+    const provider = {
+        id: 'test', tier: 'paid', shape: 'openai-compat', envKey: 'TEST_KEY',
+        baseUrl: 'https://example.invalid/chat', model: 'x',
+        authHeader: 'Authorization', authPrefix: 'Bearer ',
+        quotaSignal: { statusCodes: [429, 402], bodySubstrings: [] },
+        timeoutMs: 1000
+    };
+    process.env.TEST_KEY = 'fake';
+    t.mock.method(global, 'fetch', async () => ({
+        ok: false, status: 402, text: async () => 'Payment Required'
+    }));
+
+    const result = await callProvider(provider, 'merhaba');
+    assert.equal(result.ok, false);
+    assert.equal(result.quotaExhausted, true);
+    delete process.env.TEST_KEY;
+});
+
+test('callProvider: ag hatasinda timedOut=false ve quotaExhausted=false doner', async (t) => {
+    const provider = {
+        id: 'test', tier: 'free', shape: 'openai-compat', envKey: 'TEST_KEY',
+        baseUrl: 'https://example.invalid/chat', model: 'x',
+        authHeader: 'Authorization', authPrefix: 'Bearer ',
+        quotaSignal: { statusCodes: [429, 402], bodySubstrings: [] },
+        timeoutMs: 1000
+    };
+    process.env.TEST_KEY = 'fake';
+    t.mock.method(global, 'fetch', async () => {
+        throw new TypeError('fetch failed');
+    });
+
+    const result = await callProvider(provider, 'merhaba');
+    assert.equal(result.ok, false);
+    assert.equal(result.timedOut, false);
+    assert.equal(result.quotaExhausted, false);
+    delete process.env.TEST_KEY;
+});
+
+test('callProvider: OpenAI-uyumlu yanitta usage.total_tokens kesin, yoksa chars/4 tahmini kullanilir', async (t) => {
+    const provider = {
+        id: 'test', tier: 'free', shape: 'openai-compat', envKey: 'TEST_KEY',
+        baseUrl: 'https://example.invalid/chat', model: 'x',
+        authHeader: 'Authorization', authPrefix: 'Bearer ',
+        quotaSignal: { statusCodes: [429, 402], bodySubstrings: [] },
+        timeoutMs: 1000
+    };
+    process.env.TEST_KEY = 'fake';
+
+    t.mock.method(global, 'fetch', async () => ({
+        ok: true, status: 200,
+        text: async () => JSON.stringify({ choices: [{ message: { content: 'cevap' } }], usage: { total_tokens: 42 } })
+    }));
+    const exact = await callProvider(provider, 'merhaba');
+    assert.equal(exact.ok, true);
+    assert.equal(exact.tokensUsed, 42);
+    assert.equal(exact.tokensEstimated, false);
+
+    t.mock.method(global, 'fetch', async () => ({
+        ok: true, status: 200,
+        text: async () => JSON.stringify({ choices: [{ message: { content: '12345678' } }] })
+    }));
+    const est = await callProvider(provider, '1234');
+    assert.equal(est.ok, true);
+    assert.equal(est.tokensUsed, 3); // (4 + 8) / 4 = 3
+    assert.equal(est.tokensEstimated, true);
+
+    delete process.env.TEST_KEY;
+});
+
+test('routeWithCascade: hicbir saglayici basarili olamazsa ok=false ve attempts listesi doner', async () => {
+    _resetQuotaCooldowns();
+    const saved = {};
+    for (const k of ['GROQ_API_KEY', 'NVIDIA_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY']) {
+        saved[k] = process.env[k];
+        delete process.env[k];
+    }
+
+    const result = await routeWithCascade('merhaba');
+    assert.equal(result.ok, false);
+    assert.equal(result.attempts.length, 5);
+    assert.ok(result.attempts.every((a) => a.skippedNoKey === true));
+
+    for (const [k, v] of Object.entries(saved)) {
+        if (v !== undefined) process.env[k] = v;
+    }
+});
+
+test('validateReview: yalniz plannedFiles verilip changedFiles verilmezse scope kontrolu atlanir', () => {
+    const result = validateReview({
+        reviewText: 'DECISION: APPROVE\nCRITICAL: yok\nHIGH: yok',
+        plannedFiles: ['a.js']
+    });
+    assert.equal(result.scopeViolation, false);
+    assert.deepEqual(result.outOfScopeFiles, []);
+});
+
+test('MCP stdio protokolu: initialize, tools/list (6 arac + annotations) ve yerel tools/call uctan uca calisir', async (t) => {
+    const tempDataDir = mkdtempSync(join(tmpdir(), 'sirius-mcp-e2e-'));
+    t.after(() => rmSync(tempDataDir, { recursive: true, force: true }));
+
+    const env = { ...process.env, CLAUDE_PLUGIN_DATA: tempDataDir };
+    for (const k of ['GROQ_API_KEY', 'NVIDIA_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY']) {
+        delete env[k];
+    }
+
+    const child = spawn(process.execPath, ['mcp/router-server.js'], {
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env
+    });
+    t.after(() => { if (!child.killed) child.kill(); });
+
+    let buffer = '';
+    const pending = new Map();
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+        buffer += chunk;
+        let idx;
+        while ((idx = buffer.indexOf('\n')) !== -1) {
+            const line = buffer.slice(0, idx).trim();
+            buffer = buffer.slice(idx + 1);
+            if (!line) continue;
+            const msg = JSON.parse(line);
+            if (msg.id !== undefined && pending.has(msg.id)) {
+                pending.get(msg.id)(msg);
+                pending.delete(msg.id);
+            }
+        }
+    });
+
+    const rpc = (id, method, params = {}) => new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`MCP RPC timeout: ${method}`)), 5000);
+        pending.set(id, (msg) => { clearTimeout(timer); resolve(msg); });
+        child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+    });
+
+    const init = await rpc(1, 'initialize', {
+        protocolVersion: '2025-03-26',
+        capabilities: {},
+        clientInfo: { name: 'sirius-test', version: '1.0.0' }
+    });
+    assert.equal(init.result.serverInfo.name, 'sirius-router');
+    assert.ok(init.result.instructions && init.result.instructions.includes('GROQ_API_KEY'));
+    assert.ok(init.result.instructions.includes('second_opinion'));
+
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+
+    const toolsResp = await rpc(2, 'tools/list');
+    const tools = toolsResp.result.tools;
+    assert.equal(tools.length, 6);
+    const byName = new Map(tools.map((tool) => [tool.name, tool]));
+    for (const name of ['route_call', 'list_providers', 'reset_cooldowns', 'validate_review', 'second_opinion', 'get_savings_report']) {
+        const tool = byName.get(name);
+        assert.ok(tool, `arac eksik: ${name}`);
+        assert.ok(tool.title, `title eksik: ${name}`);
+        assert.ok(tool.description && tool.description.length > 50, `description eksik: ${name}`);
+        assert.equal(typeof tool.annotations?.readOnlyHint, 'boolean', `readOnlyHint eksik: ${name}`);
+        assert.equal(typeof tool.annotations?.destructiveHint, 'boolean', `destructiveHint eksik: ${name}`);
+        assert.equal(typeof tool.annotations?.idempotentHint, 'boolean', `idempotentHint eksik: ${name}`);
+        assert.equal(typeof tool.annotations?.openWorldHint, 'boolean', `openWorldHint eksik: ${name}`);
+    }
+    for (const ro of ['list_providers', 'validate_review', 'get_savings_report']) {
+        assert.equal(byName.get(ro).annotations.readOnlyHint, true, `${ro} readOnlyHint=true olmali`);
+        assert.equal(byName.get(ro).annotations.openWorldHint, false, `${ro} openWorldHint=false olmali`);
+    }
+    assert.equal(byName.get('route_call').inputSchema.properties.prompt.minLength, 1);
+    for (const structuredTool of ['reset_cooldowns', 'validate_review', 'second_opinion', 'get_savings_report']) {
+        assert.equal(byName.get(structuredTool).outputSchema?.type, 'object', `${structuredTool} outputSchema object olmali`);
+    }
+
+    const listResp = await rpc(3, 'tools/call', { name: 'list_providers', arguments: {} });
+    const providers = JSON.parse(listResp.result.content[0].text);
+    assert.equal(providers.length, 5);
+    assert.ok(providers.every((p) => p.configured === false));
+
+    const valResp = await rpc(4, 'tools/call', {
+        name: 'validate_review',
+        arguments: { review_text: 'DECISION: APPROVE\nCRITICAL: SQL injection\nHIGH: yok' }
+    });
+    const gate = JSON.parse(valResp.result.content[0].text);
+    assert.equal(gate.valid, false);
+    assert.equal(gate.code, 'INVALID_REVIEW_DECISION');
+    assert.equal(gate.enforcedDecision, 'REJECT');
+    assert.deepEqual(valResp.result.structuredContent, gate);
+
+    const resetResp = await rpc(5, 'tools/call', { name: 'reset_cooldowns', arguments: {} });
+    assert.deepEqual(JSON.parse(resetResp.result.content[0].text), { reset: [] });
+    assert.deepEqual(resetResp.result.structuredContent, { reset: [] });
+
+    const savingsResp = await rpc(6, 'tools/call', { name: 'get_savings_report', arguments: {} });
+    const report = JSON.parse(savingsResp.result.content[0].text);
+    assert.equal(report.totalCalls, 0);
+    assert.equal(report.totalEstimatedSavingsUsd, 0);
+    assert.deepEqual(savingsResp.result.structuredContent, report);
+
+    // Bos prompt route_call sema dogrulamasindan gecmemeli (.min(1)).
+    const emptyPromptResp = await rpc(9, 'tools/call', { name: 'route_call', arguments: { prompt: '' } });
+    assert.ok(emptyPromptResp.error || emptyPromptResp.result?.isError === true, 'bos prompt reddedilmeli');
+
+    // Anahtar yokken route_call ve second_opinion iki-dilli (EN + TR) hata dondurmeli.
+    const routeErrResp = await rpc(7, 'tools/call', { name: 'route_call', arguments: { prompt: 'hello' } });
+    assert.equal(routeErrResp.result.isError, true);
+    assert.match(routeErrResp.result.content[0].text, /No provider could respond \/ Hicbir saglayici cevap vermedi/);
+    assert.match(routeErrResp.result.content[0].text, /GROQ_API_KEY is not set \/ GROQ_API_KEY tanimli degil/);
+
+    const secondErrResp = await rpc(8, 'tools/call', { name: 'second_opinion', arguments: { diff: '+const x = 1;' } });
+    assert.equal(secondErrResp.result.isError, true);
+    assert.match(secondErrResp.result.content[0].text, /No independent provider could provide a second opinion \/ Hicbir bagimsiz saglayici ikinci gorus veremedi/);
 });

@@ -1,5 +1,5 @@
 {
-  "description": "Sirius'un kendi calisma kurallarini (orkestra protokolu + token verimliligi ilkesi) her oturum basinda kisaca hatirlatir. CLAUDE.md'ye HIC DOKUNMAZ -- varsayilan, guvenli yol. Ayrica SADECE Bash araci icin, yalniz gercekten yikici/geri donusu zor komutlarda (rm -rf /, force-push main/master, yikici SQL, .env/ssh anahtari sizdirma) kullaniciya tek satirlik gerekceli onay sorusu ('ask') cikaran dar kapsamli bir PreToolUse guard'i var -- esleşmeyen her komut sessizce/surtunmesiz gecer.",
+  "description": "SessionStart prints a brief plain-text reminder of Sirius rules into Claude's context (and runs a one-time dependency scan via orkestra-doctor) without ever modifying CLAUDE.md. PreToolUse (Bash only) asks for confirmation ('ask') on 4 destructive command categories (filesystem-root/home/wildcard deletion including rm -rf / and Windows drive-root rmdir /s /q, force-push to main/master or git reset --hard, destructive SQL DDL/WHERE-less DELETE, and .env or ~/.ssh secret exfiltration via curl/wget) while passing all other commands through silently.",
   "hooks": {
     "SessionStart": [
       {

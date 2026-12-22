@@ -1,6 +1,6 @@
 {
   "name": "@aisentinel33/aisentinel",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Universal stdio MCP server: free-first multi-provider LLM router, cross-model code review, and a live savings counter. Works with Claude Code, Cursor, Codex CLI, Windsurf, and Antigravity. Standalone npx package (`npx -y @aisentinel33/aisentinel`) and the engine behind the Sirius Claude Code plugin.",
   "bin": {
     "aisentinel": "mcp/router-server.js"
@@ -11,6 +11,9 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Siyah44/sirius.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Siyah44/sirius/issues"
   },
   "files": [
     "mcp/",
@@ -26,6 +29,7 @@
   "keywords": [
     "claude-code",
     "claude-code-plugin",
+    "mcp",
     "mcp-server",
     "model-context-protocol",
     "ai-agent-orchestration",
@@ -50,6 +54,9 @@
   "homepage": "https://durunex.com",
   "type": "module",
   "main": "mcp/router-server.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node --test tests/*.test.js"
   },

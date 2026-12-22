@@ -3,7 +3,7 @@
 // Varsayilan cikti OZET -- detay tools/doctor-log.json'a yazilir (token verimliligi).
 // Hicbir kurulum burada OTOMATIK CALISTIRILMAZ -- sadece komut/liste gosterilir.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -17,11 +17,13 @@ const LOG_PATH = join(process.cwd(), 'tools', 'doctor-log.json');
 
 function getInstalledPlugins() {
     try {
-        // Windows'ta 'claude' bir .cmd sarmalayicisi oldugu icin shell:true gerekiyor
-        // (dogrulandi: shell:true olmadan ENOENT/EINVAL). Args SABIT dizidir, disaridan
-        // girdi/interpolasyon YOK -- Node'un genel "args kacislanmiyor" uyarisi burada
-        // gecerli bir risk degil.
-        const out = execFileSync('claude', ['plugin', 'list', '--json'], { encoding: 'utf8', shell: true }); // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
+        // Windows'ta 'claude' bir .cmd sarmalayicisi oldugu icin kabuk uzerinden
+        // tek sabit komut string'i ile cagrilir (execFileSync + args + shell:true
+        // Node 24'te DEP0190 uyarisi uretir). Linux/macOS'ta ise kabuk olmadan
+        // dogrudan execFileSync kullanilir. Komut tamamen sabittir, dis girdi YOK.
+        const out = process.platform === 'win32'
+            ? execSync('claude plugin list --json', { encoding: 'utf8' }) // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
+            : execFileSync('claude', ['plugin', 'list', '--json'], { encoding: 'utf8' }); // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
         return JSON.parse(out);
     } catch {
         return null; // claude CLI yok veya --json henuz desteklenmiyor olabilir.

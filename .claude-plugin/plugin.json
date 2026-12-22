@@ -1,7 +1,7 @@
 {
   "name": "sirius",
   "displayName": "Sirius",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Multi-provider LLM router (free-first cost cascade), gated plan-review-implement-test AI workflow, dependency drift detection, and safe auto-generated project docs for Claude Code.",
   "license": "MIT",
   "keywords": [
@@ -24,6 +24,7 @@
     "social": "https://www.instagram.com/turgay_torun33"
   },
   "homepage": "https://durunex.com",
+  "repository": "https://github.com/Siyah44/sirius",
   "mcpServers": {
     "sirius-router": {
       "command": "node",
@@ -41,31 +42,31 @@
     "groq_api_key": {
       "type": "string",
       "title": "Groq API Key",
-      "description": "Ucretsiz katmani olan hizli saglayici (opsiyonel, bos birakilabilir)",
+      "description": "Fast LLM provider with a free tier (optional; leave blank to skip)",
       "sensitive": true
     },
     "nvidia_api_key": {
       "type": "string",
       "title": "NVIDIA NIM API Key",
-      "description": "build.nvidia.com ucretsiz kredi (opsiyonel, bos birakilabilir)",
+      "description": "NVIDIA NIM API key from build.nvidia.com with free credits (optional; leave blank to skip)",
       "sensitive": true
     },
     "deepseek_api_key": {
       "type": "string",
       "title": "DeepSeek API Key",
-      "description": "Dusuk maliyetli ucretli saglayici (opsiyonel, bos birakilabilir)",
+      "description": "Low-cost paid LLM provider (optional; leave blank to skip)",
       "sensitive": true
     },
     "openai_api_key": {
       "type": "string",
       "title": "OpenAI API Key",
-      "description": "Ucretli saglayici (opsiyonel, bos birakilabilir)",
+      "description": "OpenAI API key for paid tier fallback (optional; leave blank to skip)",
       "sensitive": true
     },
     "anthropic_api_key": {
       "type": "string",
       "title": "Anthropic Claude API Key",
-      "description": "Ucretli saglayici (opsiyonel, bos birakilabilir)",
+      "description": "Anthropic Claude API key for paid tier fallback (optional; leave blank to skip)",
       "sensitive": true
     }
   }

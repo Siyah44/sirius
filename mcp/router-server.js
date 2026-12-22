@@ -104,7 +104,7 @@ function buildRequest(provider, prompt, options) {
 // bitti ANLAMINA gelmez, sadece "bu saglayiciyi simdilik atla" demektir.
 export async function callProvider(provider, prompt, options = {}) {
     if (!process.env[provider.envKey]) {
-        return { ok: false, quotaExhausted: false, skippedNoKey: true, error: `${provider.envKey} tanimli degil.` };
+        return { ok: false, quotaExhausted: false, skippedNoKey: true, error: `${provider.envKey} is not set / ${provider.envKey} tanimli degil.` };
     }
 
     const { url, headers, body, extractText, extractUsage } = buildRequest(provider, prompt, options);
@@ -131,7 +131,7 @@ export async function callProvider(provider, prompt, options = {}) {
         return { ok: true, quotaExhausted: false, text, tokensUsed: usage.tokens, tokensEstimated: usage.estimated };
     } catch (err) {
         const timedOut = err.name === 'AbortError';
-        return { ok: false, quotaExhausted: false, timedOut, error: `${timedOut ? 'Zaman asimi' : 'Istek hatasi'}: ${err.message}` };
+        return { ok: false, quotaExhausted: false, timedOut, error: `${timedOut ? 'Request timed out / Zaman asimi' : 'Request error / Istek hatasi'}: ${err.message}` };
     } finally {
         clearTimeout(timer);
     }
@@ -199,7 +199,7 @@ export async function routeWithCascade(prompt, options = {}) {
     for (const provider of providers) {
         const cooldownUntil = quotaCooldownUntil.get(provider.id);
         if (cooldownUntil && cooldownUntil > now) {
-            attempts.push({ id: provider.id, tier: provider.tier, ok: false, quotaExhausted: true, skippedCooldown: true, error: 'Kota cooldown suresinde, atlandi.' });
+            attempts.push({ id: provider.id, tier: provider.tier, ok: false, quotaExhausted: true, skippedCooldown: true, error: 'In quota cooldown, skipped / Kota cooldown suresinde, atlandi.' });
             continue;
         }
 
@@ -342,54 +342,88 @@ export function buildSecondOpinionPrompt(diff, plan, riskLevel) {
     return `${planSection}Risk level: ${riskLevel}\n\nReview this diff:\n\n${diff}`;
 }
 
+const GATE_RESULT_SCHEMA = z.object({
+    valid: z.boolean(),
+    code: z.enum(['INVALID_REVIEW_DECISION', 'MISSING_DECISION']).nullable(),
+    decision: z.enum(['APPROVE', 'REJECT']).nullable(),
+    enforcedDecision: z.enum(['APPROVE', 'REJECT']),
+    criticalFinding: z.boolean(),
+    highFinding: z.boolean(),
+    scopeViolation: z.boolean(),
+    outOfScopeFiles: z.array(z.string()),
+    reason: z.string().nullable()
+});
+
 function createServer() {
     const server = new McpServer(
-        { name: 'sirius-router', version: '0.7.1' },
+        { name: 'sirius-router', version: '0.8.0' },
         {
             instructions:
-                'Sirius router: routes LLM prompts across five providers in a free-tier-first cost cascade ' +
-                '(Groq, NVIDIA NIM free tier -> DeepSeek, OpenAI, Anthropic Claude paid tier). Use route_call to ' +
-                'send a prompt; it tries each configured provider in order and returns the first successful ' +
-                'response. Pass `task_type` ("bulk" [default], "code", "review", or "architecture") to reorder ' +
-                'which provider is tried first -- "bulk" is the free-first cascade above; "code" prefers ' +
-                'coding-focused paid providers before falling back to free ones; "review"/"architecture" ' +
-                'prefer the strongest-reasoning paid providers (Claude, OpenAI, DeepSeek) first, falling back ' +
-                'to free providers only if none of those are configured. A provider that returns a ' +
-                'quota/rate-limit signal (HTTP 429/402, or a quota-related substring in the response body) is ' +
-                'put into a 5-minute in-memory cooldown and skipped on this and subsequent calls, instead of ' +
-                'being retried every time (the cooldown resets if this process restarts). Use list_providers to ' +
-                'see which providers have an API key configured and their current cooldown status. Use ' +
-                'reset_cooldowns to force an immediate retry of one provider or all providers instead of ' +
-                'waiting out the cooldown. Use get_savings_report to see how many route_call calls went to a ' +
-                'free provider and the estimated USD saved versus a direct Claude Sonnet baseline. Use ' +
-                'validate_review after the orkestra-reviewer agent produces its DECISION/CRITICAL/HIGH/... ' +
-                'output, to programmatically enforce the fixed decision rule (a CRITICAL or HIGH finding makes ' +
-                'DECISION: APPROVE invalid) and to detect out-of-scope file changes against the approved plan, ' +
-                'instead of relying on the orchestrating model to apply the rule correctly by instruction ' +
-                'alone. Use second_opinion to get an independent code review of a diff from a DIFFERENT model ' +
-                'than the one that wrote the code (excludes Anthropic/Claude by default), with the result ' +
-                'automatically run through the same validate_review gate.'
+                'Sirius Router (sirius-router) is a multi-provider LLM router, cross-model code review gate, ' +
+                'and API cost savings tracker.\n\n' +
+                'Providers & Prerequisites:\n' +
+                '- Supports five optional providers configured via environment variables: GROQ_API_KEY (free), ' +
+                'NVIDIA_API_KEY (free), DEEPSEEK_API_KEY (paid), OPENAI_API_KEY (paid), and ANTHROPIC_API_KEY ' +
+                '(paid). Unconfigured providers are skipped automatically.\n' +
+                '- Only route_call and second_opinion call external LLM APIs and require at least one configured ' +
+                'provider key. list_providers, reset_cooldowns, validate_review, and get_savings_report are ' +
+                'entirely local and work with zero API keys.\n\n' +
+                'Tool Selection:\n' +
+                '- list_providers (read-only): Check which providers are configured and their remaining quota ' +
+                'cooldown seconds before calling route_call or when diagnosing failures.\n' +
+                '- route_call (external API): Send a general prompt across configured providers. Default ' +
+                'task_type="bulk" tries free providers first (Groq -> NVIDIA NIM -> DeepSeek -> OpenAI -> ' +
+                'Claude); "code" prefers coding-focused paid providers first; "review"/"architecture" prefer ' +
+                'strongest-reasoning paid providers first with free fallback. Do NOT use route_call for ' +
+                'independent git-diff reviews (use second_opinion).\n' +
+                '- second_opinion (external API): Request an independent code review of a git diff from a ' +
+                'different provider than the author (excludes "anthropic" by default), automatically gated ' +
+                'through validate_review.\n' +
+                '- validate_review (read-only): Programmatically enforce the fixed review rule on an existing ' +
+                'reviewer output (CRITICAL/HIGH finding or missing/unparseable DECISION line fails closed to ' +
+                'enforcedDecision="REJECT") and optionally detect out-of-scope file changes.\n' +
+                '- reset_cooldowns (local state): Immediately clear a provider\'s (or all providers\') 5-minute ' +
+                'in-memory quota cooldown triggered by HTTP 429/402 or quota error bodies.\n' +
+                '- get_savings_report (read-only): Read the local cumulative savings ledger recorded from ' +
+                'successful route_call and second_opinion calls (rough USD estimate vs. Claude Sonnet).\n\n' +
+                'Behavioral & Privacy Notes:\n' +
+                '- Quota cooldowns are in-memory only (5 minutes, cleared on process restart). Timeouts skip a ' +
+                'provider for the current call without marking its quota exhausted.\n' +
+                '- If all attempted providers fail, route_call and second_opinion return isError=true with a ' +
+                'per-provider summary.\n' +
+                '- API key values are never returned by any tool, and the savings ledger is stored under ' +
+                'CLAUDE_PLUGIN_DATA or the OS temp directory (never in the user\'s git repository).'
         }
     );
 
     server.registerTool(
         'route_call',
         {
+            title: 'Route LLM Call',
             description:
                 'Send a prompt to the first available LLM provider in a cascade whose order depends on ' +
                 '`task_type`. Default ("bulk"): Groq and NVIDIA NIM (free tier) are tried first, then ' +
-                'DeepSeek, OpenAI, and Anthropic Claude (paid tier) -- unchanged from previous versions when ' +
-                '`task_type` is omitted. "code" tries coding-focused paid providers (DeepSeek, OpenAI) before ' +
-                'the free ones. "review"/"architecture" try the strongest-reasoning paid providers (Claude, ' +
-                'OpenAI, DeepSeek) first, falling back to free providers only if none of those have a key ' +
-                'configured. A provider missing its API key is skipped. A provider that responds with a ' +
-                '429/402 status (or a quota-related substring in its error body) is put into a 5-minute ' +
-                'in-memory cooldown and skipped on this and subsequent calls until the cooldown expires or ' +
-                'reset_cooldowns is called for it. On success, the call is recorded in the local savings ' +
-                'ledger (see get_savings_report). Returns the text of the first successful completion, or an ' +
-                'error listing what every attempted provider returned if all of them failed.',
+                'DeepSeek, OpenAI, and Anthropic Claude (paid tier). "code" tries coding-focused paid ' +
+                'providers (DeepSeek, OpenAI) before free ones. "review"/"architecture" try strongest-reasoning ' +
+                'paid providers (Claude, OpenAI, DeepSeek) first, falling back to free providers only if none ' +
+                'are configured. Requires at least one optional provider key env var (GROQ_API_KEY, ' +
+                'NVIDIA_API_KEY, DEEPSEEK_API_KEY, OPENAI_API_KEY, or ANTHROPIC_API_KEY); unconfigured ' +
+                'providers are skipped. HTTP 429/402 or quota error bodies place that provider in a 5-minute ' +
+                'in-memory cooldown (clearable via reset_cooldowns); timeouts skip the provider for this call ' +
+                'only. Side effects: calls external LLM APIs and records successful calls in the local savings ' +
+                'ledger (see get_savings_report). Returns the first successful completion text, or isError=true ' +
+                'with every attempted provider\'s error if all fail. Use this for general LLM delegation with ' +
+                'automatic free-first routing and quota failover; do NOT use it for independent git-diff code ' +
+                'reviews (use second_opinion instead).',
+            annotations: {
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: false,
+                openWorldHint: true
+            },
             inputSchema: z.object({
-                prompt: z.string(),
+                prompt: z.string().min(1)
+                    .describe('The user prompt text to send to the selected LLM provider.'),
                 system: z.string().optional()
                     .describe("Optional system prompt. Prepended as a system message for OpenAI-compatible providers, or sent as Anthropic's top-level `system` field."),
                 max_tokens: z.number().int().positive().max(8192).optional()
@@ -404,20 +438,29 @@ function createServer() {
                 recordCall(result.usedProvider, result.tokensUsed, { estimated: result.tokensEstimated });
                 return { content: [{ type: 'text', text: result.text }] };
             }
-            const summary = result.attempts.map((a) => `${a.id}: ${a.error ?? 'bilinmiyor'}`).join(' | ');
-            return { content: [{ type: 'text', text: `Hicbir saglayici cevap vermedi. ${summary}` }], isError: true };
+            const summary = result.attempts.map((a) => `${a.id}: ${a.error ?? 'unknown / bilinmiyor'}`).join(' | ');
+            return { content: [{ type: 'text', text: `No provider could respond / Hicbir saglayici cevap vermedi. ${summary}` }], isError: true };
         }
     );
 
     server.registerTool(
         'list_providers',
         {
+            title: 'List LLM Providers',
             description:
-                'List all configured LLM providers with their id, display label, pricing tier (free/paid), ' +
-                'model, whether an API key is currently set for them (`configured: true/false` -- the key ' +
-                "value itself is never returned), and how many seconds remain on their quota cooldown " +
-                '(`cooldownRemainingSec`, 0 if not in cooldown). Use this to check provider availability ' +
-                'before calling route_call, or to diagnose why a previous call failed.',
+                'List all configured LLM providers in tier order with their id, display label, pricing tier ' +
+                '(free/paid), model, whether an API key is set (`configured: true/false` -- key values are ' +
+                'never returned), and remaining quota cooldown seconds (`cooldownRemainingSec`, 0 when ready). ' +
+                'Read-only and local: makes no external network calls, requires no API keys, and has no side ' +
+                'effects. Use this to verify provider availability before calling route_call or second_opinion, ' +
+                'or to diagnose why a previous call failed; do NOT use it to clear cooldowns (use ' +
+                'reset_cooldowns instead).',
+            annotations: {
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: false
+            },
             inputSchema: z.object({})
         },
         async () => {
@@ -428,77 +471,119 @@ function createServer() {
     server.registerTool(
         'reset_cooldowns',
         {
+            title: 'Reset Provider Cooldowns',
             description:
-                'Clear the in-memory quota cooldown for one provider (pass `provider_id`) or for all ' +
-                'providers (omit `provider_id`), so route_call retries them immediately instead of waiting ' +
-                "out the 5-minute cooldown window. Returns the list of provider ids whose cooldown was " +
-                'actually cleared.',
+                'Clear the 5-minute in-memory quota cooldown for one provider (pass `provider_id`) or all ' +
+                'providers (omit `provider_id`), so route_call and second_opinion retry them immediately. ' +
+                'Idempotent and local: modifies in-memory cooldown state only, makes no external network ' +
+                'calls, and returns `{"reset": [...]}` listing only provider ids whose active cooldown was ' +
+                'cleared (returns `{"reset": []}` if the id is unknown or not currently in cooldown). Use ' +
+                'this after adding/rotating an API key or to force an immediate retry after a transient ' +
+                '429/402 error; do NOT use it merely to inspect cooldown state (use list_providers instead).',
+            annotations: {
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: false
+            },
             inputSchema: z.object({
                 provider_id: z.string().optional()
-                    .describe('Id of a single provider to reset (e.g. "groq"). Omit to reset every provider\'s cooldown.')
+                    .describe('Id of a single provider to reset (e.g. "groq", "nvidia", "deepseek", "openai", "anthropic"; call list_providers to inspect ids and active cooldowns). Omit to reset every provider\'s cooldown.')
+            }),
+            outputSchema: z.object({
+                reset: z.array(z.string())
             })
         },
         async ({ provider_id }) => {
             const result = resetCooldowns(provider_id);
-            return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+            return {
+                content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+                structuredContent: result
+            };
         }
     );
 
     server.registerTool(
         'validate_review',
         {
+            title: 'Validate Code Review',
             description:
-                'Programmatically validate an orkestra-reviewer agent output against the fixed decision rule ' +
-                '(skills/orkestra/decision-rules.md): a DECISION: APPROVE combined with a real CRITICAL or HIGH ' +
-                'finding (anything other than "yok" / "none" / "-" / empty) is an invalid combination. When ' +
-                'detected, the result reports `valid: false`, `code: "INVALID_REVIEW_DECISION"`, and ' +
-                '`enforcedDecision: "REJECT"` regardless of what the reviewer text says -- treat the review as ' +
-                'rejected and do not proceed. Optionally pass `planned_files` (the approved plan\'s file list) ' +
-                'and `changed_files` (actual changed paths, e.g. from `git diff --name-only`) to also detect a ' +
-                'scope violation: any path present in `changed_files` but absent from `planned_files` is ' +
-                'collected into `outOfScopeFiles` and flags `scopeViolation: true`. This is a pure text/array ' +
-                'parser -- it does not call git, re-run the reviewer, or execute anything; you pass in the ' +
-                "reviewer's raw text and (optionally) the two file lists yourself.",
+                'Programmatically validate a reviewer output against the fixed decision rule ' +
+                '(skills/orkestra/decision-rules.md): DECISION: APPROVE combined with any real CRITICAL or ' +
+                'HIGH finding (anything other than "yok"/"none"/"-"/"n/a"/"na"/empty) fails with ' +
+                '`valid: false`, `code: "INVALID_REVIEW_DECISION"`, and `enforcedDecision: "REJECT"`. A ' +
+                'missing or unparseable DECISION line also fails closed with `valid: false`, ' +
+                '`code: "MISSING_DECISION"`, and `enforcedDecision: "REJECT"`. Optionally pass BOTH ' +
+                '`planned_files` and `changed_files` (e.g. from `git diff --name-only`) to detect out-of-scope ' +
+                'edits (`scopeViolation: true`, `outOfScopeFiles`); passing only one skips scope checking. ' +
+                'Read-only, pure local text/array parser: makes no git or network calls, requires no API ' +
+                'keys, and has no side effects. Use this immediately after receiving a reviewer output before ' +
+                'acting on an APPROVE; do NOT use it to generate a review from a diff (use second_opinion ' +
+                'instead).',
+            annotations: {
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: false
+            },
             inputSchema: z.object({
                 review_text: z.string().min(1)
                     .describe("Raw text output from the orkestra-reviewer agent (agents/reviewer.md), expected to contain a 'DECISION: APPROVE|REJECT' line and CRITICAL/HIGH/etc. finding fields."),
                 planned_files: z.array(z.string()).optional()
-                    .describe('File paths from the approved plan. Omit together with changed_files to skip scope-violation checking.'),
+                    .describe('File paths from the approved plan. Must be passed together with changed_files to enable scope-violation checking; omit both to skip.'),
                 changed_files: z.array(z.string()).optional()
-                    .describe('Actually changed file paths, e.g. from `git diff --name-only`. Omit together with planned_files to skip scope-violation checking.')
-            })
+                    .describe('Actually changed file paths, e.g. from `git diff --name-only`. Must be passed together with planned_files to enable scope-violation checking; omit both to skip.')
+            }),
+            outputSchema: GATE_RESULT_SCHEMA
         },
         async ({ review_text, planned_files, changed_files }) => {
             const result = validateReview({ reviewText: review_text, plannedFiles: planned_files, changedFiles: changed_files });
-            return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+            return {
+                content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+                structuredContent: result
+            };
         }
     );
 
     server.registerTool(
         'second_opinion',
         {
+            title: 'Get Independent Code Review',
             description:
-                'Get an independent code review of a `diff` from a DIFFERENT model than the one that wrote ' +
-                'the code -- by default excludes Anthropic/Claude (`exclude_provider`, default "anthropic") ' +
-                'so Claude is never asked to grade its own work. Sends the diff (plus `plan`, if given) to the ' +
-                'best configured provider other than `exclude_provider` using the "review" task-type order ' +
-                '(strongest-reasoning paid providers first, free providers as fallback), with a strict ' +
-                'independent-reviewer system prompt that forces the same DECISION/CRITICAL/HIGH/... format as ' +
-                'the orkestra-reviewer agent. The raw response is automatically run through the validate_review ' +
-                'gate. Returns `{ providerUsed, modelUsed, rawReview, gateResult }` -- treat `gateResult.valid ' +
-                '=== false` (code INVALID_REVIEW_DECISION) the same way you would for orkestra-reviewer\'s own ' +
-                'output: as a forced REJECT regardless of what the raw text says.',
+                'Request an independent code review of a `diff` from a DIFFERENT LLM provider than the one ' +
+                'that wrote the code -- excludes `exclude_provider` (default "anthropic", exact provider id ' +
+                'match) so Claude never grades its own work. Routes via the "review" order (strongest-reasoning ' +
+                'paid providers first, free fallback) with a strict reviewer system prompt enforcing the ' +
+                'DECISION/CRITICAL/HIGH/... format, then automatically runs the response through ' +
+                'validate_review. Side effects: calls external LLM APIs, updates quota cooldowns on 429/402, ' +
+                'and records successful calls in the local savings ledger. Returns `{ providerUsed, modelUsed, ' +
+                'rawReview, gateResult }` (treat `gateResult.valid === false` as a forced REJECT), or ' +
+                'isError=true if no non-excluded configured provider succeeds. Use this before finalizing or ' +
+                'merging non-trivial or high-risk changes; do NOT use it for general prompts (use route_call) ' +
+                'or to validate an already-written review (use validate_review).',
+            annotations: {
+                readOnlyHint: false,
+                destructiveHint: false,
+                idempotentHint: false,
+                openWorldHint: true
+            },
             inputSchema: z.object({
                 diff: z.string().min(1).describe('The git diff text to review.'),
                 plan: z.string().optional().describe('Optional summary of the approved implementation plan, given to the reviewer for plan-vs-diff mismatch checking.'),
                 risk_level: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional()
                     .describe('Optional risk tier (see skills/orkestra/decision-rules.md), passed to the reviewer as context. Defaults to "MEDIUM".'),
                 planned_files: z.array(z.string()).optional()
-                    .describe('Same as validate_review\'s `planned_files` -- file paths from the approved plan, for scope-violation detection on the result.'),
+                    .describe('Same as validate_review\'s `planned_files` -- file paths from the approved plan, for scope-violation detection on the result (must be paired with changed_files).'),
                 changed_files: z.array(z.string()).optional()
-                    .describe('Same as validate_review\'s `changed_files` -- actual changed paths, for scope-violation detection on the result.'),
+                    .describe('Same as validate_review\'s `changed_files` -- actual changed paths, for scope-violation detection on the result (must be paired with planned_files).'),
                 exclude_provider: z.string().optional()
-                    .describe('Provider id to exclude from selection, so it never reviews its own output. Defaults to "anthropic".')
+                    .describe('Exact provider id to exclude from selection (e.g. "anthropic", "openai", "deepseek", "groq", "nvidia"), so it never reviews its own output. Defaults to "anthropic".')
+            }),
+            outputSchema: z.object({
+                providerUsed: z.string(),
+                modelUsed: z.string().nullable(),
+                rawReview: z.string(),
+                gateResult: GATE_RESULT_SCHEMA
             })
         },
         async ({ diff, plan, risk_level, planned_files, changed_files, exclude_provider }) => {
@@ -510,8 +595,8 @@ function createServer() {
             );
 
             if (!routeResult.ok) {
-                const summary = routeResult.attempts.map((a) => `${a.id}: ${a.error ?? 'bilinmiyor'}`).join(' | ');
-                return { content: [{ type: 'text', text: `Hicbir bagimsiz saglayici ikinci gorus veremedi (exclude_provider: ${excludeId}). ${summary}` }], isError: true };
+                const summary = routeResult.attempts.map((a) => `${a.id}: ${a.error ?? 'unknown / bilinmiyor'}`).join(' | ');
+                return { content: [{ type: 'text', text: `No independent provider could provide a second opinion / Hicbir bagimsiz saglayici ikinci gorus veremedi (exclude_provider: ${excludeId}). ${summary}` }], isError: true };
             }
 
             // second_opinion da -- tipik olarak Claude disindaki ucretsiz/ucuz bir
@@ -529,25 +614,54 @@ function createServer() {
                 rawReview: routeResult.text,
                 gateResult
             };
-            return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+            return {
+                content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+                structuredContent: result
+            };
         }
     );
 
     server.registerTool(
         'get_savings_report',
         {
+            title: 'Get API Cost Savings Report',
             description:
-                'Return the local, cumulative savings ledger built from every successful route_call call: ' +
-                '`totalCalls`, `freeTierCalls`, `freeTierRatioPct` (% of calls that hit a free provider), ' +
-                '`byProvider` (per-provider call count, token total, and estimated USD saved), and ' +
-                '`totalEstimatedSavingsUsd`. The USD figures are a rough estimate (blended per-provider ' +
-                'USD/1M-token rates vs. a direct Claude Sonnet baseline, not exact billing) -- see the `note` ' +
-                "field in the response for the exact caveat. The ledger lives in a local JSON file (under " +
-                "CLAUDE_PLUGIN_DATA or the OS temp dir), never in the user's git repo.",
-            inputSchema: z.object({})
+                'Return the local cumulative savings ledger built from every successful route_call and ' +
+                'second_opinion call: `totalCalls`, `freeTierCalls`, `freeTierRatioPct` (% of calls handled ' +
+                'by a free provider), `byProvider` (per-provider calls, tokens, and estimated USD saved), ' +
+                '`totalEstimatedSavingsUsd`, `updatedAt`, and `note`. Read-only and local: makes no external ' +
+                'network calls, works with zero API keys configured, and returns zeroed counters if no calls ' +
+                'have been recorded yet. The ledger is stored under CLAUDE_PLUGIN_DATA or the OS temp dir ' +
+                "(never in the user's git repo). Use this when the user asks about API cost, spend, savings, " +
+                'or free-tier usage ratio; do NOT treat the USD estimate as exact provider billing (blended ' +
+                'hardcoded rates vs. a direct Claude Sonnet baseline).',
+            annotations: {
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: false
+            },
+            inputSchema: z.object({}),
+            outputSchema: z.object({
+                totalCalls: z.number().int(),
+                freeTierCalls: z.number().int(),
+                freeTierRatioPct: z.number(),
+                byProvider: z.record(z.string(), z.object({
+                    calls: z.number().int(),
+                    tokens: z.number(),
+                    estimatedSavingsUsd: z.number()
+                })),
+                totalEstimatedSavingsUsd: z.number(),
+                updatedAt: z.string().nullable(),
+                note: z.string()
+            })
         },
         async () => {
-            return { content: [{ type: 'text', text: JSON.stringify(buildSavingsReport(), null, 2) }] };
+            const report = buildSavingsReport();
+            return {
+                content: [{ type: 'text', text: JSON.stringify(report, null, 2) }],
+                structuredContent: report
+            };
         }
     );
 
@@ -568,5 +682,5 @@ function isMainModule() {
 
 if (isMainModule()) {
     void serveStdio(createServer);
-    console.error('sirius-router MCP server stdio uzerinde calisiyor');
+    console.error('sirius-router MCP server running on stdio / sirius-router MCP server stdio uzerinde calisiyor');
 }

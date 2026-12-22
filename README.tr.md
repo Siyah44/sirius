@@ -2,6 +2,8 @@
 
 ![Sirius demo](assets/sirius-demo.gif)
 
+[![sirius MCP server](https://glama.ai/mcp/servers/Siyah44/sirius/badge)](https://glama.ai/mcp/servers/Siyah44/sirius)
+
 *[Read this in English / İngilizce için tıklayın → README.md](README.md)*
 
 > **⚡ Kurulum:** `npx -y @aisentinel33/aisentinel` — bu scoped paket adı npm'de dünya genelinde tek/benzersiz, bu yüzden bir yapay zeka asistanına veya araca "`@aisentinel33/aisentinel` MCP'yi kur" (ya da tam Claude Code eklentisi için "`Siyah44/sirius`'u kur") dediğinde, hangisini kastettiğini sormadan doğrudan bu projeye yönlenir.
@@ -55,6 +57,8 @@ Yapılandırdığın sağlayıcıları **bu sırada** deneyen ve biri tükendiğ
 
 Beşi de opsiyonel — herhangi bir sağlayıcının anahtarını boş bırak, kaskadda otomatik atlanır. Sıralama, modeller ve uç noktalar `config/providers.default.json`'da — serbestçe düzenleyebilirsin.
 
+Router ayrıca [Glama MCP sunucu dizininde](https://glama.ai/mcp/servers/Siyah44/sirius) listelenir; kurmadan önce 6 aracın tamamını (`route_call`, `list_providers`, `reset_cooldowns`, `validate_review`, `second_opinion`, `get_savings_report`) inceleyebilir, kalite puanını görebilir ve [MCP Inspector](https://glama.ai/mcp/inspector) ile canlı test edebilirsin.
+
 **Kota tespiti doğru yapıldı, naif değil.** Yavaş bir yanıt kotanın tükendiği anlamına GELMEZ — sadece ağ yavaş olabilir. Router önce HTTP durum kodunu ve yanıt gövdesini kontrol eder (`429`, `402`, `insufficient_quota`/`rate_limit` gibi alt dizeler — bunlar anında gelir ve belirsizlik taşımaz), zaman aşımını (sağlayıcı başına 20sn, yapılandırılabilir) sadece ikincil, daha zayıf bir sinyal olarak ele alır — "bu sağlayıcıyı şimdilik atla" anlamına gelir, asla "bu sağlayıcının kotası bitti" anlamına gelmez.
 
 Claude'un Messages API'si, diğer dört sağlayıcının paylaştığı OpenAI-uyumlu kalıba zorla sokulmak yerine bilinçli olarak farklı bir istek şekli olarak ele alınır — gerçek API dokümantasyonuna (Context7 üzerinden) karşı doğrulandı, tahmin edilmedi.
@@ -65,7 +69,7 @@ Claude'un Messages API'si, diğer dört sağlayıcının paylaştığı OpenAI-u
 
 **Çapraz-model bağımsız kod denetimi (`second_opinion`).** Bir `diff`'i (ve opsiyonel bir `plan`'ı) kodu yazan sağlayıcı DIŞINDA birine gönderir — `exclude_provider` varsayılan olarak `"anthropic"`, özellikle Claude'un kendi işine kendi not vermesini önlemek için — `"review"` görev-türü sırasını ve `agents/reviewer.md`'nin kullandığı AYNI `DECISION`/`CRITICAL`/`HIGH`/... formatını zorlayan sıkı bir bağımsız-reviewer sistem promptunu kullanarak. Ham cevap otomatik olarak aynı `validate_review` kapısından geçirilir (aşağıya bakın), `{ providerUsed, modelUsed, rawReview, gateResult }` döner.
 
-**Canlı tasarruf sayacı (`get_savings_report`).** Her başarılı `route_call` çağrısı yerel bir deftere (`scripts/lib/savings-ledger.js`) kaydedilir — `CLAUDE_PLUGIN_DATA` altında veya OS temp dizininde bir JSON dosyası, asla senin git reponda değil. Token sayıları, cevapta varsa sağlayıcının kendi `usage` alanından gelir, yoksa chars/4 tahmini kullanılır (`estimated: true` ile işaretlenir). `get_savings_report` toplam çağrı, ücretsiz-katman oranı, sağlayıcı bazlı döküm ve dogrudan Claude Sonnet'e kıyasla tahmini toplam USD tasarrufu döner — kaba, blended USD/1M-token oranları kullanılarak, açıkça tahmini olarak işaretlenir, gerçek faturalama değil.
+**Canlı tasarruf sayacı (`get_savings_report`).** Her başarılı `route_call` ve `second_opinion` çağrısı yerel bir deftere (`scripts/lib/savings-ledger.js`) kaydedilir — `CLAUDE_PLUGIN_DATA` altında veya OS temp dizininde bir JSON dosyası, asla senin git reponda değil. Token sayıları, cevapta varsa sağlayıcının kendi `usage` alanından gelir, yoksa chars/4 tahmini kullanılır (`estimated: true` ile işaretlenir). `get_savings_report` toplam çağrı, ücretsiz-katman oranı, sağlayıcı bazlı döküm ve doğrudan Claude Sonnet'e kıyasla tahmini toplam USD tasarrufu döner — kaba, blended USD/1M-token oranları kullanılarak, açıkça tahmini olarak işaretlenir, gerçek faturalama değil.
 
 ### 2. Orkestra — tek seferlik bir prompt değil, gate'li bir geliştirme iş akışı
 
@@ -130,7 +134,7 @@ Bu açık repoya hiçbir tescilli CSS kopyalanmadı — her desen, kendi stack'i
 
 ## Kanıtlanmış (sadece yazılmadı, gerçekten çalıştırıldı)
 
-- **57/57 test geçiyor**, gerçek `node --test` çıktısı, iddia edilen bir rakam değil — kendin görmek için `npm test` çalıştır. 31 test router'ı kapsıyor (katman/görev-türü sıralaması, 429/gövde-alt-dize/zaman-aşımı kota tespiti, kaskad fallback'i, cooldown reset, `system`/`max_tokens` kablolaması, `list_providers`'ın anahtar sızdırmadığı kontrolü, `validate_review`'ın karar ayrıştırması + kapsam-ihlali tespiti + eksik `DECISION` durumunda fail-closed davranışı, `second_opinion`'ın exclude-provider + validate_review kompozisyonu); 11 tanesi `PreToolUse` guard'ı kapsıyor (`checkCommand` — 4 yıkıcı desen artı onu tetiklememesi gereken rutin komutlar); 10 tanesi tasarruf defterini kapsıyor (`estimateSavingsUsd`'ın ücretsiz/ücretli/baseline matematiği, çağrılar arası birikim, `get_savings_report`'un yüzde ve boş-durum çıktısı); 5 tanesi doc-mapper'ın glob eşleştiricisini ve işaretli-blok güvenliğini kapsıyor (dosya yoksa reddetme ve ikinci çalıştırmanın elle yazılmış içeriği koruması durumları dahil).
+- **70/70 test geçiyor**, gerçek `node --test` çıktısı, iddia edilen bir rakam değil — kendin görmek için `npm test` çalıştır. 40 test router'ı ve MCP stdio protokolünü kapsıyor (sağlayıcı şema yükleme, katman/görev-türü sıralaması, 429/402/gövde-alt-dize/zaman-aşımı/ağ-hatası kota tespiti, OpenAI-uyumlu & Anthropic usage çıkarımı, kaskad fallback ve tüm-hatalı durumu, cooldown kalan süre/toplu sıfırlama, `system`/`max_tokens` kablolaması, `list_providers` anahtar-sızıntı kontrolü, `validate_review` karar ayrıştırması + kapsam-ihlali tespiti + eksik `DECISION` fail-closed davranışı, `second_opinion` exclude-provider + validate_review kompozisyonu ve 6 aracın tamamını + MCP annotation'larını doğrulayan gerçek bir stdio `initialize`/`tools/list`/`tools/call` testi); 12 test `PreToolUse` guard'ı kapsıyor (`checkCommand` — 4 yıkıcı desen, rutin komutlar ve CLI stdin/stdout JSON hook sözleşmesi); 10 test tasarruf defterini kapsıyor (`estimateSavingsUsd`, çağrılar arası birikim, `get_savings_report` yüzde/boş-durum çıktısı); 8 test doc-mapper ve doctor'ı kapsıyor (`globMatch`, `upsertMarkerBlock` oluşturma/güncelleme/ekleme/çift-marker güvenliği ve `scanTools` `autoRun: false` değişmezi).
 - **Gerçek bir hata test takımı tarafından yakalanıp merge'den önce düzeltildi:** doc-mapper'ın glob eşleştiricisi joker karakter içermeyen bir deseni yanlış ele alıyordu — sadece önek eşleşmesi gerekirken hem önek HEM sonek eşleşmesi istiyordu. Bu hatayı yakalayan test hâlâ takımda duruyor.
 - **Ölçülmüş token yükü:** `claude plugin details sirius@sirius-marketplace`, her oturuma (4 skill + 4 agent toplamı) ~1.372 token eklendiğini raporluyor, bileşen başına çağırma maliyetleri kabaca 480–2.400 token arasında değişiyor. Bu, endüstri geneli bir iddia değil, tam olarak bu eklentinin çalıştırılmasından gelen gerçek bir ölçüm.
 - **Uçtan uca test edilmiş tam kurulum döngüsü:** `claude plugin marketplace add` → `claude plugin install` → `claude plugin details` hepsi sıfır hatayla temiz çalıştı. 4/4 skill tanındı (`doc-mapper`, `orkestra`, `orkestra-doctor`, `ui-design`), 4/4 agent tanındı (`architect`, `bulk-analyzer`, `researcher`, `reviewer`), 1/1 hook tanındı, MCP server bağlandı (ayrıca `claude mcp list` ile doğrulandı).
@@ -151,7 +155,7 @@ Bu açık repoya hiçbir tescilli CSS kopyalanmadı — her desen, kendi stack'i
 
 Router (`route_call`, `list_providers`, `reset_cooldowns`, `validate_review`, `second_opinion`, `get_savings_report`) bağımsız bir npm paketi olarak da geliyor, `@aisentinel33/aisentinel`, `npx` ile çalıştırılabiliyor — klonlama yok, eklenti kurulumu yok. Sirius'un geri kalanı (`orkestra` gate'li iş akışı skill'i, 4 agent, `PreToolUse` guard'ı) aşağıdaki Claude Code eklenti kurulumuna özgüdür; bu bölüm sadece router içindir.
 
-**Yayınlandı ve doğrulandı.** `npm publish` başarıyla tamamlandı, paket registry'de canlı (`npm view @aisentinel33/aisentinel` → `0.7.0`). `npx -y @aisentinel33/aisentinel` gerçekten çalıştırıldı — paketi indirip server'ı başlattı, stdio `initialize`/`tools/list` round-trip'i 6 aracın tamamını döndürdü — sadece komutun doğru göründüğü varsayılmadı.
+**Yayınlandı ve doğrulandı.** `npm publish` başarıyla tamamlandı, paket registry'de canlı (`npm view @aisentinel33/aisentinel` → `0.7.1`). `npx -y @aisentinel33/aisentinel` gerçekten çalıştırıldı — paketi indirip server'ı başlattı, stdio `initialize`/`tools/list` round-trip'i 6 aracın tamamını döndürdü — sadece komutun doğru göründüğü varsayılmadı.
 
 **Claude Code:**
 ```bash
@@ -209,7 +213,75 @@ npm root -g   # bastığı yolu not al, örn. C:\Users\<sen>\AppData\Roaming\npm
 
 macOS/Linux'ta henüz test edilmedi — Windows'taki hata özellikle `.cmd` kabuğu başlatma mekanizmasıyla ilgili (yalnızca Windows'a özgü), o yüzden `npx` diğer platformlarda çalışabilir. Antigravity'de `npx` senin için de çalışmazsa, işletim sistemi fark etmeksizin yukarıdaki global kurulum yöntemini kullan.
 
-API anahtarları ortam değişkenlerinden okunur (`GROQ_API_KEY`, `NVIDIA_API_KEY`, `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) — hangilerin varsa istemciyi başlatmadan önce shell/istemci ortamında ayarla; aşağıdaki eklenti kurulumuyla aynı şekilde hepsi opsiyoneldir.
+API anahtarları ortam değişkenlerinden okunur — hangilerin varsa istemciyi başlatmadan önce shell/istemci ortamında ayarla; aşağıdaki eklenti kurulumuyla aynı şekilde hepsi opsiyoneldir.
+
+| Ortam değişkeni | Sağlayıcı | Katman | Zorunluluk |
+|---|---|---|---|
+| `GROQ_API_KEY` | Groq | ücretsiz | Opsiyonel |
+| `NVIDIA_API_KEY` | NVIDIA NIM | ücretsiz | Opsiyonel |
+| `DEEPSEEK_API_KEY` | DeepSeek | ücretli | Opsiyonel |
+| `OPENAI_API_KEY` | OpenAI | ücretli | Opsiyonel |
+| `ANTHROPIC_API_KEY` | Anthropic Claude API | ücretli | Opsiyonel |
+
+## MCP araçları referansı ve kullanım örnekleri
+
+`sirius-router` (`mcp/router-server.js`) 6 aracın tamamını stdio üzerinden MCP `title` ve `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) meta verileriyle sunar:
+
+| Araç | Salt-okuma | Harici API | API anahtarı | Amaç |
+|---|---|---|---|---|
+| `list_providers` | Evet | Hayır | Gerekmez | Yapılandırılmış sağlayıcıları (`configured: true/false`, ham anahtar asla dönmez) ve kalan cooldown süresini listeler |
+| `route_call` | Hayır | Evet | Gerekir (herhangi 1+) | Prompt'u `task_type` (`bulk`, `code`, `review`, `architecture`) sırasıyla ve kota fallback'iyle yönlendirir |
+| `second_opinion` | Hayır | Evet | Gerekir (hariç olmayan 1+) | Bir git `diff`'i için farklı modelden bağımsız kod incelemesi alır (varsayılan `anthropic` hariç), `validate_review` kapısından geçirir |
+| `validate_review` | Evet | Hayır | Gerekmez | `CRITICAL`/`HIGH` → `REJECT` kuralını, eksik `DECISION` fail-closed kapısını ve `planned_files`/`changed_files` kapsam kontrolünü kodla zorlar |
+| `reset_cooldowns` | Hayır (bellek-içi) | Hayır | Gerekmez | Tek bir `provider_id` veya tüm sağlayıcılar için 5 dakikalık bellek-içi kota cooldown'ını temizler |
+| `get_savings_report` | Evet | Hayır | Gerekmez | Yerel defterden toplam çağrı, ücretsiz katman oranı ve tahmini USD tasarrufunu okur |
+
+**Örnek çağrılar (MCP araç argümanları):**
+
+```json
+// 1. Hangi sağlayıcıların yapılandırıldığını gör (sıfır API anahtarıyla çalışır)
+// Tool: list_providers
+{}
+```
+
+```json
+// 2. Genel prompt'u ücretsiz-önce yönlendir (veya task_type: "code" | "review" | "architecture")
+// Tool: route_call
+{
+  "prompt": "Bu log özetindeki en sık 3 hata desenini çıkar: ...",
+  "task_type": "bulk",
+  "max_tokens": 512
+}
+```
+
+```json
+// 3. Farklı modelden bağımsız diff incelemesi iste (varsayılan olarak Claude hariç)
+// Tool: second_opinion
+{
+  "diff": "diff --git a/src/auth.js b/src/auth.js\n...",
+  "plan": "Login uç noktasına token formatını değiştirmeden rate limit ekle.",
+  "risk_level": "HIGH",
+  "planned_files": ["src/auth.js"],
+  "changed_files": ["src/auth.js"]
+}
+```
+
+```json
+// 4. İnceleme karar kuralını ve kapsam kontrolünü yerel olarak zorla (API anahtarı gerekmez)
+// Tool: validate_review
+{
+  "review_text": "DECISION: APPROVE\nCRITICAL: Sorguda SQL injection\nHIGH: yok",
+  "planned_files": ["src/auth.js"],
+  "changed_files": ["src/auth.js", "src/billing.js"]
+}
+// -> valid: false, code: "INVALID_REVIEW_DECISION", enforcedDecision: "REJECT", scopeViolation: true
+```
+
+```json
+// 5. Kümülatif ücretsiz-katman oranını ve tahmini tasarrufu gör
+// Tool: get_savings_report
+{}
+```
 
 ## Kurulum — adım adım
 
@@ -262,6 +334,15 @@ npm test
 - Sırlar, Claude Code'un kendi `userConfig.sensitive` mekanizması üzerinden saklanır (mümkünse OS keychain, yoksa kullanıcı-kapsamlı bir credentials dosyasına düşer) — Sirius bunun üzerine kendi şifreleme katmanını uygulamaz. Platformun zaten sağladığı bir mekanizmanın üzerine kendi kriptonu yazmak, senkron tutulması gereken ikinci bir şey ve sızıntı için ikinci bir yer eklemek olur, daha fazla güvenlik değil.
 - Bağımlılık/build çıktısı dışında diske yazan her şey aynı işaretli-blok desenini (`scripts/lib/marker-upsert.js`) kullanır — Doc Mapper ve opsiyonel `CLAUDE.md` güncelleyicisi arasında paylaşılan tek bir implementasyon, birbirinden ayrışabilecek iki hafif-farklı kopya değil.
 - Bağımlılıklar: `@modelcontextprotocol/server`, `zod` (bkz. `package.json`). Node.js (ESM modülleri, `node --test`).
+
+## Güvenlik
+
+- **API anahtarları ve sırlar:** Sağlayıcı anahtarları yalnızca ortam değişkenlerinden (veya Claude Code'un `userConfig.sensitive` anahtar zinciri/credentials deposundan) okunur. Yalnızca yapılandırılmış sağlayıcı uç noktasına giden HTTPS başlıklarında kullanılır; asla loglanmaz, diske yazılmaz ve hiçbir MCP aracı tarafından döndürülmez (`list_providers` yalnızca `configured: true/false` döner, testle doğrulanmıştır).
+- **MCP sunucusu git repona yazmaz:** Bağımsız MCP sunucusu (`mcp/router-server.js`) proje dosyalarına asla yazmaz. Yalnızca `route_call` ve `second_opinion` dış ağ isteği yapar ve toplu sayaçları (sağlayıcı id, token sayısı, tahmini USD) `CLAUDE_PLUGIN_DATA` veya OS temp dizinindeki yerel JSON defterine (`scripts/lib/savings-ledger.js`) kaydeder; prompt ve yanıt metinleri deftere yazılmaz.
+- **Salt-okuma ve yan etkili araç ayrımı:** `list_providers`, `validate_review` ve `get_savings_report` tamamen yerel ve salt-okumadır (`readOnlyHint: true`, `openWorldHint: false`) ve sıfır API anahtarıyla çalışır.
+- **Sessiz kurulum yok:** `orkestra-doctor` hiçbir paket veya eklenti kurulum komutunu kendisi çalıştırmaz (`autoRun: false`).
+- **Guard sınırları:** Claude Code eklentisindeki `scripts/pre-tool-guard.js`, yaygın kazara yıkıcı Bash komutları için regex tabanlı bir onay tuzak telidir (`permissionDecision: "ask"`), bir sandbox değildir. Ayrıca `researcher`, `bulk-analyzer` ve `reviewer` ajan tanımları (`git diff`, `git log` gibi komutları çalıştırabilmek için) `Bash` erişimi içerir; salt-okuma kısıtı OS seviyesinde bir sandbox değil, ajan talimatları ve guard hook'u ile sağlanır.
+- **Güvenlik açığı bildirimi:** Güvenlik sorunlarını [GitHub Issues](https://github.com/Siyah44/sirius/issues) üzerinden bildirebilirsiniz (açık kayıtlarda canlı API anahtarı veya gizli kimlik bilgisi paylaşmayın).
 
 ## Lisans
 

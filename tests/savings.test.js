@@ -73,6 +73,24 @@ test('recordCall: ucretli saglayici freeTierCalls sayacini artirmaz', (t) => {
     assert.equal(ledger.byProvider.deepseek.calls, 1);
 });
 
+test('recordCall: bilinmeyen/tanimsiz providerId freeTierCalls sayacini artirmaz (regresyon)', (t) => {
+    const { dir } = freshLedgerPath();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+    const res1 = recordCall('unknown-provider', 1_000_000);
+    const res2 = recordCall(undefined, 500_000);
+    const res3 = recordCall('toString', 500_000);
+
+    assert.equal(res1.savingsUsd, 0);
+    assert.equal(res2.savingsUsd, 0);
+    assert.equal(res3.savingsUsd, 0);
+
+    const ledger = loadLedger();
+    assert.equal(ledger.totalCalls, 3);
+    assert.equal(ledger.freeTierCalls, 0);
+    assert.equal(ledger.totalEstimatedSavingsUsd, 0);
+});
+
 test('recordCall: ardisik cagrilar birikir, sifirlanmaz', (t) => {
     const { dir } = freshLedgerPath();
     t.after(() => rmSync(dir, { recursive: true, force: true }));

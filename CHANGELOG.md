@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.8.0
+- Glama Tool Definition Quality Score (TDQS) icin 6 MCP aracinin (`route_call`,
+  `list_providers`, `reset_cooldowns`, `validate_review`, `second_opinion`,
+  `get_savings_report`) tamamina MCP `title` ve `annotations`
+  (`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`) eklendi;
+  `McpServer` `instructions` metni yapilandirildi (Providers & Prerequisites /
+  Tool Selection / Behavioral & Privacy Notes), eksik/celiskili ayrintilar
+  (get_savings_report'un second_opinion'i da kapsadigi gibi) duzeltildi.
+- `package.json`: `engines` (`node >=20`), `bugs` URL'i, `mcp` keyword'u
+  eklendi. `.claude-plugin/plugin.json`'a `repository` alani eklendi.
+- README.md/README.tr.md'ye MCP araclari referans tablosu + JSON kullanim
+  ornekleri, ortam degiskenleri tablosu, ayri `Security`/`Guvenlik` bolumu
+  eklendi; surum/test sayisi referanslari guncellendi.
+- **Cift dilli (EN/TR) calisma-zamani hata mesajlari**: router-server.js'teki
+  tum hata/durum metinleri artik hem Ingilizce hem Turkce.
+- **Bugfix**: `scripts/lib/savings-ledger.js`'te bilinmeyen/tanimsiz bir
+  `providerId` ile yapilan `recordCall` cagrisi yanlislikla `freeTierCalls`a
+  sayiliyordu (`costUsd()` ile `recordCall()` arasinda tutarsiz kontrol).
+  Ortak `ratePerMillionTokens()` yardimcisina birlestirildi, regresyon testi
+  eklendi.
+- Paylasilan `/tmp` metrik dosyasi icin symlink kontrolu + siki dosya izinleri
+  (`0o600`/`0o700`) eklendi (dosya yolu geriye-donuk uyumluluk icin AYNI
+  kaldi). `scripts/doctor-scan.js`'teki Node 24 `DEP0190` deprecation uyarisi
+  giderildi. `route_call.prompt`'a `.min(1)` + 4 araca `outputSchema`/
+  `structuredContent` eklendi (mevcut `content[0].text` sozlesmesi korunarak).
+- Arastirildi ama YAPILMADI: 3 salt-okuma ajanin (`researcher`, `bulk-analyzer`,
+  `reviewer`) `Bash` iznini komut-deseniyle (`Bash(git diff:*)`) kisitlamak --
+  Claude Code'un subagent `tools:` alani bunu desteklemiyor (resmi
+  dokumantasyonla dogrulandi, bkz. sub-agents.md/errors.md), tahminle yanlis
+  syntax yazip ajanlari bozmaktan kacinildi.
+- Testler: 57 -> **71/71 PASS**.
+
 ## 0.7.1
 - Dokumantasyon duzeltmesi (kod degisikligi yok): README.md/README.tr.md'deki
   Antigravity kurulum talimati gercekten `agy` ile uctan uca test edildi --
