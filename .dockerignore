@@ -1,0 +1,10 @@
+.git
+.claude
+.mcpregistry_*
+node_modules
+tests
+benchmarks
+assets
+*.exe
+*.md
+*.log
